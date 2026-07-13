@@ -44,9 +44,13 @@ export default clerkMiddleware(async (auth, req) => {
     return NextResponse.redirect(new URL("/onboarding", req.url));
   }
 
-  // Enforce per-segment ownership: each role owns exactly one dashboard segment.
+  // Enforce per-segment ownership: each role owns exactly one dashboard
+  // segment, EXCEPT admin may also enter /staff — an admin (e.g. a college
+  // officer) can simultaneously hold a `staff` DB record (HOD/lecturer) and
+  // needs to reach the HOD assignment UI, which is gated by the `staff`
+  // table, not the coarse Clerk role.
   const needed = requiredRoleFor(pathname);
-  if (needed && needed !== role) {
+  if (needed && needed !== role && !(needed === "staff" && role === "admin")) {
     return NextResponse.redirect(new URL(roleHome[role], req.url));
   }
 });

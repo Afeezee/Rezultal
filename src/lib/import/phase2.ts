@@ -13,6 +13,7 @@ import {
 import { logAudit } from "@/lib/audit";
 import { computeScore } from "@/lib/grading";
 import { parseWorkbook, normalizeMatric } from "@/lib/parser";
+import { findOrCreateCohort } from "@/lib/org/query";
 import { loadCollegeConfig } from "./configLoader";
 
 export interface Phase2PreviewRow {
@@ -28,9 +29,13 @@ export interface Phase2PreviewRow {
   computedGrade: string | null;
   sheetTotal: number | null;
   sheetGrade: string | null;
+  /** no existing enrolment matched this matric — committing will create the
+   *  student + enrolment from this row's own identity columns, so a lecturer
+   *  never needs a separate Phase 1 import to return results. */
+  willCreateStudent: boolean;
   /** sheet's hand-typed grade differs from the computed grade */
   mismatch: boolean;
-  status: "matched" | "unmatched" | "flagged";
+  status: "matched" | "unmatched" | "flagged" | "new";
   issues: string[];
   committable: boolean;
   alreadyScored: boolean;
@@ -46,6 +51,7 @@ export interface Phase2Preview {
     flagged: number;
     mismatches: number;
     alreadyScored: number;
+    newStudents: number;
   };
 }
 
@@ -55,6 +61,34 @@ interface Context {
   semester: "first" | "second";
   staffId: string;
   clerkUserId: string;
+}
+
+// Phase 2 already knows the authoritative course offering from the lecturer's
+// assignment, so we intentionally do NOT block upload/commit on Phase 1-style
+// vocabulary drift (department spellings, sheet prefixes, exact college
+// matric-code tables). At this stage, the only data that must still be sound
+// enough to process is: a usable matric, a name when bootstrapping a new
+// student, and numeric ATT/CA/EXAM values.
+const GENERIC_MATRIC_RE = /^[A-Z]{1,2}\/\d{2}\/[A-Z0-9]{2,4}\/[A-Z0-9]{3,5}$/;
+
+function normalizeScoreReturnIssues(args: {
+  matricNo: string;
+  hasExistingStudent: boolean;
+  issues: string[];
+}): string[] {
+  return args.issues.filter((issue) => {
+    if (issue.startsWith("unknown department spelling")) return false;
+    if (issue.startsWith("unreadable semester")) return false;
+    if (issue.startsWith("unreadable level")) return false;
+    if (issue === "missing name" && args.hasExistingStudent) return false;
+    if (
+      issue.startsWith("malformed matric") &&
+      GENERIC_MATRIC_RE.test(normalizeMatric(args.matricNo))
+    ) {
+      return false;
+    }
+    return true;
+  });
 }
 
 /**
@@ -115,7 +149,11 @@ export async function reviewScoreReturn(
 
   const rows: Phase2PreviewRow[] = allRows.map((r) => {
     const match = byMatric.get(normalizeMatric(r.matricNo));
-    const issues = [...r.issues];
+    const issues = normalizeScoreReturnIssues({
+      matricNo: r.matricNo,
+      hasExistingStudent: !!match,
+      issues: r.issues,
+    });
     let computedTotal: number | null = null;
     let computedGrade: string | null = null;
 
@@ -135,8 +173,16 @@ export async function reviewScoreReturn(
       computedGrade != null && r.sheetGrade != null &&
       computedGrade.toUpperCase() !== r.sheetGrade.trim().toUpperCase();
 
+    // No existing enrolment for this matric in this course offering. If the
+    // row's own identity + scores are otherwise clean, it isn't a dead end —
+    // committing will create the student + enrolment from this row itself
+    // (bootstrapping Phase 1 identity data on demand), so a lecturer never
+    // needs a separate admin-run workbook import before they can return
+    // results for their assigned course.
     const status: Phase2PreviewRow["status"] = !match
-      ? "unmatched"
+      ? issues.length === 0 && computedTotal != null
+        ? "new"
+        : "unmatched"
       : issues.length > 0
         ? "flagged"
         : "matched";
@@ -145,7 +191,7 @@ export async function reviewScoreReturn(
       rowIndex: r.rowIndex,
       sheetName: r.sheetName,
       matricNo: r.matricNo,
-      studentName: match?.studentName ?? null,
+      studentName: match?.studentName ?? r.name,
       enrolmentId: match?.enrolmentId ?? null,
       att: r.att,
       ca: r.ca,
@@ -157,7 +203,8 @@ export async function reviewScoreReturn(
       mismatch,
       status,
       issues,
-      committable: status === "matched" && computedTotal != null,
+      willCreateStudent: status === "new",
+      committable: (status === "matched" || status === "new") && computedTotal != null,
       alreadyScored: match ? scoredEnrolmentIds.has(match.enrolmentId) : false,
     };
   });
@@ -193,6 +240,7 @@ export async function reviewScoreReturn(
         rowIndex: r.rowIndex,
         rawData: {
           matricNo: r.matricNo,
+          name: r.studentName,
           att: r.att,
           ca: r.ca,
           exam: r.exam,
@@ -219,6 +267,7 @@ export async function reviewScoreReturn(
       flagged: rows.filter((r) => r.status === "flagged").length,
       mismatches: rows.filter((r) => r.mismatch).length,
       alreadyScored: rows.filter((r) => r.alreadyScored).length,
+      newStudents: rows.filter((r) => r.status === "new").length,
     },
   };
 }
@@ -228,6 +277,7 @@ export interface CommitScoresResult {
   updated: number;
   audited: number;
   skipped: number;
+  autoEnrolled: number;
 }
 
 /**
@@ -247,6 +297,9 @@ export async function commitScoreReturn(
     throw new Error("Upload not found for this course");
   }
 
+  const course = await db.query.courses.findFirst({ where: eq(courses.id, ctx.courseId) });
+  if (!course) throw new Error("Course not found");
+
   const rows = await db.select().from(uploadRows).where(eq(uploadRows.uploadId, uploadId));
 
   const enrolmentRows = await db
@@ -262,19 +315,37 @@ export async function commitScoreReturn(
     );
   const enrolmentByMatric = new Map(enrolmentRows.map((e) => [normalizeMatric(e.matricNo), e.enrolmentId]));
 
-  const result: CommitScoresResult = { inserted: 0, updated: 0, audited: 0, skipped: 0 };
+  const result: CommitScoresResult = { inserted: 0, updated: 0, audited: 0, skipped: 0, autoEnrolled: 0 };
 
   for (const row of rows) {
     const data = row.rawData as {
       matricNo: string;
+      name?: string | null;
       att: number | null;
       ca: number | null;
       exam: number | null;
     };
-    const enrolmentId = enrolmentByMatric.get(normalizeMatric(data.matricNo));
-    if (!enrolmentId || row.issues.length > 0 || data.att == null || data.ca == null || data.exam == null) {
+    if (row.issues.length > 0 || data.att == null || data.ca == null || data.exam == null || !data.matricNo) {
       result.skipped++;
       continue;
+    }
+
+    let enrolmentId = enrolmentByMatric.get(normalizeMatric(data.matricNo));
+    if (!enrolmentId) {
+      // Bootstrap: no Phase 1 import created this student yet -- create the
+      // student + enrolment from the sheet's own identity columns, scoped to
+      // this course's own department/level (never inferred cross-sheet).
+      enrolmentId = await resolveOrCreateEnrolment(db, {
+        courseId: ctx.courseId,
+        departmentId: course.departmentId,
+        level: course.level,
+        session: ctx.session,
+        semester: ctx.semester,
+        matricNo: data.matricNo,
+        name: data.name?.trim() || data.matricNo,
+      });
+      enrolmentByMatric.set(normalizeMatric(data.matricNo), enrolmentId);
+      result.autoEnrolled++;
     }
     const { total, grade } = computeScore({ att: data.att, ca: data.ca, exam: data.exam });
     const values = {
@@ -339,4 +410,81 @@ async function collegeIdForCourse(db: Db, courseId: string): Promise<string> {
     .limit(1);
   if (!row) throw new Error("Course/department not found");
   return row.collegeId;
+}
+
+/**
+ * Find (or create) the student + enrolment for a matric that has no existing
+ * enrolment in this course offering. Used to bootstrap identity data straight
+ * from a lecturer's score-return sheet when no separate Phase 1 workbook
+ * import has been run for this department yet. Never overwrites an existing
+ * student's own department/level/cohort — only links a NEW enrolment for
+ * them in this course if they already exist under that matric.
+ */
+async function resolveOrCreateEnrolment(
+  db: Db,
+  args: {
+    courseId: string;
+    departmentId: string;
+    level: number;
+    session: string;
+    semester: "first" | "second";
+    matricNo: string;
+    name: string;
+  },
+): Promise<string> {
+  let student = await db.query.students.findFirst({
+    where: eq(students.matricNo, args.matricNo),
+  });
+  if (!student) {
+    const cohortId = await findOrCreateCohort(db, args.departmentId, args.level, args.session);
+    const [created] = await db
+      .insert(students)
+      .values({
+        matricNo: args.matricNo,
+        name: args.name,
+        level: args.level,
+        departmentId: args.departmentId,
+        cohortId,
+      })
+      .onConflictDoNothing({ target: students.matricNo })
+      .returning();
+    student =
+      created ??
+      (await db.query.students.findFirst({ where: eq(students.matricNo, args.matricNo) }));
+  }
+  if (!student) throw new Error(`Could not resolve or create student ${args.matricNo}`);
+
+  const existingEnrolment = await db.query.enrolments.findFirst({
+    where: and(
+      eq(enrolments.studentId, student.id),
+      eq(enrolments.courseId, args.courseId),
+      eq(enrolments.session, args.session),
+      eq(enrolments.semester, args.semester),
+    ),
+  });
+  if (existingEnrolment) return existingEnrolment.id;
+
+  const [enrolment] = await db
+    .insert(enrolments)
+    .values({
+      studentId: student.id,
+      courseId: args.courseId,
+      session: args.session,
+      semester: args.semester,
+    })
+    .onConflictDoNothing()
+    .returning();
+  if (enrolment) return enrolment.id;
+
+  // Lost a race with a concurrent insert of the same enrolment.
+  const row = await db.query.enrolments.findFirst({
+    where: and(
+      eq(enrolments.studentId, student.id),
+      eq(enrolments.courseId, args.courseId),
+      eq(enrolments.session, args.session),
+      eq(enrolments.semester, args.semester),
+    ),
+  });
+  if (!row) throw new Error("Could not resolve or create enrolment");
+  return row.id;
 }

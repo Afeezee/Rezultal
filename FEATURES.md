@@ -111,7 +111,12 @@ data is imported in Phase 1, most students auto-link instantly on sign-up.
 
 ## Not yet characterised
 
-The four remaining colleges (Health, Env Design & Management, Law, Management)
-follow the same shape and are added as data (per-college config) once their
-workbooks are inspected — no code change. Whether ATT contributes to the total
-was confirmed with the exams office (it does: 10 marks).
+The four remaining colleges — Law, Environmental Design & Management (EDM),
+Management, and Health Sciences — are now seeded as data (`src/lib/parser/config.ts`)
+with **best-guess** department lists (typical Nigerian faculty shapes) so each
+college is immediately selectable in workbook import, the course catalogue,
+lecturer assignment, and user management. Their sheet-prefixes/matric-codes/
+department-aliases have **not** been validated against a real workbook yet —
+correct them (still just data, no code change) once each college's actual
+workbook is inspected. Whether ATT contributes to the total was confirmed with
+the exams office (it does: 10 marks).

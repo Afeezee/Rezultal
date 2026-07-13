@@ -2,6 +2,7 @@ import { desc } from "drizzle-orm";
 import { requireRole } from "@/lib/roles";
 import { db } from "@/db";
 import { auditLog } from "@/db/schema";
+import { PageHeader } from "@/components/ui/PageHeader";
 
 function formatMetadata(metadata: Record<string, unknown> | null): string {
   if (!metadata || Object.keys(metadata).length === 0) return "—";
@@ -21,15 +22,12 @@ export default async function AdminAuditPage() {
 
   return (
     <div className="space-y-6">
-      <div>
-        <h1 className="text-2xl font-semibold">Audit log</h1>
-        <p className="text-black/60 dark:text-white/60">
-          Every role change, staff approval, and account link — who did what,
-          and when. Most recent 200 entries.
-        </p>
-      </div>
+      <PageHeader
+        title="Audit log"
+        subtitle="Every role change, staff approval, and account link — who did what, and when. Most recent 200 entries."
+      />
 
-      <div className="overflow-x-auto rounded-lg border border-black/10 dark:border-white/10">
+      <div className="overflow-x-auto surface-table">
         <table className="w-full text-xs">
           <thead className="bg-black/5 text-left dark:bg-white/5">
             <tr>

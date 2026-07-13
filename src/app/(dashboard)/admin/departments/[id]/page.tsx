@@ -6,6 +6,7 @@ import { adminCanAccessCollege } from "@/lib/auth/context";
 import GradeDistributionChart from "@/components/GradeDistributionChart";
 import InsightCard from "@/components/InsightCard";
 import AtRiskList from "@/components/AtRiskList";
+import { PageHeader } from "@/components/ui/PageHeader";
 
 export default async function DepartmentDetail({
   params,
@@ -29,15 +30,13 @@ export default async function DepartmentDetail({
 
   return (
     <div className="space-y-8">
-      <div>
-        <h1 className="text-2xl font-semibold">{dept.code} — {dept.name}</h1>
-        <p className="text-black/60 dark:text-white/60">
-          {session} · {semester === "first" ? "First" : "Second"} semester
-        </p>
-      </div>
+      <PageHeader
+        title={`${dept.code} — ${dept.name}`}
+        subtitle={`${session} · ${semester === "first" ? "First" : "Second"} semester`}
+      />
 
       <section className="grid gap-4 lg:grid-cols-2">
-        <div className="rounded-lg border border-black/10 p-4 dark:border-white/10">
+        <div className="surface">
           <h3 className="mb-2 font-semibold">Grade distribution</h3>
           <GradeDistributionChart distribution={aggregate?.gradeDistribution ?? {}} />
           {aggregate && (

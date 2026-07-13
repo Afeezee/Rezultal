@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { useRouter } from "next/navigation";
 
 export function PublishButton({
   courseId,
@@ -11,6 +12,7 @@ export function PublishButton({
   session: string;
   semester: "first" | "second";
 }) {
+  const router = useRouter();
   const [busy, setBusy] = useState(false);
   const [result, setResult] = useState<string | null>(null);
 
@@ -26,7 +28,15 @@ export function PublishButton({
       });
       const data = await res.json();
       if (!res.ok) throw new Error(data.error ?? "Publish failed");
-      setResult(`Published ${data.published} score(s); ${data.studentsRecomputed} student GPA(s) recomputed; ${data.notified} notified.`);
+      setResult(
+        `Published ${data.published} score(s); ${data.studentsRecomputed} student GPA(s) recomputed; ${data.notified} notified${data.insightGenerated ? "; course insight generated" : ""}. Refreshing workspace…`,
+      );
+      router.refresh();
+      if (typeof window !== "undefined") {
+        window.setTimeout(() => {
+          window.location.reload();
+        }, 700);
+      }
     } catch (e) {
       setResult((e as Error).message);
     } finally {

@@ -96,7 +96,7 @@ export default function InsightCard({
   }
 
   return (
-    <div className="rounded-lg border border-black/10 p-4 dark:border-white/10">
+    <div className="surface">
       <div className="mb-2 flex items-center justify-between">
         <h3 className="text-sm font-semibold uppercase tracking-wide text-black/50 dark:text-white/50">
           {title}

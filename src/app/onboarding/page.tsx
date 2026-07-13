@@ -48,7 +48,10 @@ export default async function OnboardingPage() {
   return (
     <main className="flex min-h-screen items-center justify-center p-6">
       <ClaimRefresh to={destination} />
-      <div className="max-w-md space-y-3 text-center">
+      <div className="animate-fade-in-up max-w-md space-y-4 text-center">
+        <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-gradient-to-br from-brand to-brand-2">
+          <span className="h-3 w-3 animate-ping rounded-full bg-white/90" />
+        </div>
         <h1 className="text-2xl font-semibold">Setting up your account…</h1>
         <p className="text-black/60 dark:text-white/60">
           You&apos;re being signed in as a student. If you&apos;re a lecturer,

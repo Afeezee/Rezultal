@@ -82,7 +82,7 @@ export function WorkbookImport({
   const input = "rounded-md border border-black/15 bg-transparent px-2 py-1.5 text-sm dark:border-white/20";
 
   return (
-    <div className="space-y-4 rounded-lg border border-black/10 p-4 dark:border-white/10">
+    <div className="surface space-y-4">
       {error && <p className="text-sm text-red-600 dark:text-red-400">{error}</p>}
 
       {stage.name === "idle" && (
@@ -109,7 +109,7 @@ export function WorkbookImport({
             </select>
           </label>
           <input type="file" name="file" accept=".xlsx,.xls" required className="text-sm" />
-          <button disabled={busy} className="rounded-md bg-foreground px-4 py-1.5 text-sm font-medium text-background disabled:opacity-50">
+          <button disabled={busy} className="btn-primary">
             {busy ? "Parsing…" : "Upload workbook"}
           </button>
         </form>
@@ -177,10 +177,10 @@ export function WorkbookImport({
           )}
 
           <div className="flex items-center gap-3">
-            <button onClick={commit} disabled={busy} className="rounded-md bg-foreground px-4 py-1.5 text-sm font-medium text-background disabled:opacity-50">
+            <button onClick={commit} disabled={busy} className="btn-primary">
               {busy ? "Committing…" : "Commit (create students, cohorts, enrolments)"}
             </button>
-            <button onClick={() => setStage({ name: "idle" })} className="rounded-md border border-black/15 px-3 py-1.5 text-sm hover:bg-black/5 dark:border-white/20 dark:hover:bg-white/10">
+            <button onClick={() => setStage({ name: "idle" })} className="btn-secondary">
               Cancel
             </button>
           </div>
@@ -194,7 +194,7 @@ export function WorkbookImport({
             {stage.result.studentsUpdated} updated, {stage.result.cohortsCreated} cohorts,{" "}
             {stage.result.enrolmentsCreated} enrolments{stage.result.rowsSkipped ? `, ${stage.result.rowsSkipped} rows skipped` : ""}.
           </p>
-          <button onClick={() => setStage({ name: "idle" })} className="rounded-md border border-black/15 px-3 py-1.5 text-sm hover:bg-black/5 dark:border-white/20 dark:hover:bg-white/10">
+          <button onClick={() => setStage({ name: "idle" })} className="btn-secondary">
             Import another workbook
           </button>
         </div>

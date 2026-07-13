@@ -112,30 +112,21 @@ export default async function Home() {
 
   return (
     <div className="flex min-h-screen flex-col">
-      <header className="border-b border-black/10 dark:border-white/10">
+      <header className="sticky top-0 z-20 border-b border-black/10 bg-background/80 backdrop-blur-md dark:border-white/10">
         <div className="mx-auto flex max-w-6xl items-center justify-between px-6 py-4">
           <Logo />
           <div className="flex items-center gap-2">
             <ThemeToggle />
             {userId ? (
-              <Link
-                href="/dashboard"
-                className="rounded-md bg-foreground px-4 py-2 text-sm font-medium text-background hover:opacity-90"
-              >
+              <Link href="/dashboard" className="btn-primary">
                 Go to dashboard
               </Link>
             ) : (
               <>
-                <Link
-                  href="/sign-in"
-                  className="rounded-md border border-black/15 px-4 py-2 text-sm font-medium hover:bg-black/5 dark:border-white/20 dark:hover:bg-white/10"
-                >
+                <Link href="/sign-in" className="btn-secondary">
                   Sign in
                 </Link>
-                <Link
-                  href="/sign-up"
-                  className="rounded-md bg-foreground px-4 py-2 text-sm font-medium text-background hover:opacity-90"
-                >
+                <Link href="/sign-up" className="btn-primary">
                   Get started
                 </Link>
               </>
@@ -147,38 +138,32 @@ export default async function Home() {
       <main className="flex-1">
         {/* Hero */}
         <section className="mx-auto flex max-w-4xl flex-col items-center gap-6 px-6 py-24 text-center">
-          <span className="rounded-full border border-black/10 px-3 py-1 text-xs font-medium text-black/60 dark:border-white/15 dark:text-white/60">
+          <span className="animate-fade-in-up rounded-full border border-black/10 px-3 py-1 text-xs font-medium text-black/60 dark:border-white/15 dark:text-white/60">
             Built for Oduduwa University
           </span>
-          <h1 className="text-4xl font-bold tracking-tight sm:text-5xl">
+          <h1
+            className="animate-fade-in-up bg-gradient-to-r from-foreground via-foreground to-brand bg-clip-text text-4xl font-bold tracking-tight text-transparent sm:text-5xl"
+            style={{ animationDelay: "0.08s" }}
+          >
             Results processing that&apos;s fast, accurate, and actually
             explains itself.
           </h1>
-          <p className="max-w-2xl text-lg text-black/60 dark:text-white/60">
+          <p className="animate-fade-in-up max-w-2xl text-lg text-black/60 dark:text-white/60" style={{ animationDelay: "0.16s" }}>
             Rezultal turns raw scores into published results, GPA histories,
             and AI-generated insights — with validation, audit trails, and
             role-based access built in from day one.
           </p>
-          <div className="flex flex-wrap items-center justify-center gap-3 pt-2">
+          <div className="animate-fade-in-up flex flex-wrap items-center justify-center gap-3 pt-2" style={{ animationDelay: "0.24s" }}>
             {userId ? (
-              <Link
-                href="/dashboard"
-                className="rounded-md bg-foreground px-6 py-3 text-sm font-medium text-background hover:opacity-90"
-              >
+              <Link href="/dashboard" className="btn-primary px-6 py-3">
                 Go to dashboard
               </Link>
             ) : (
               <>
-                <Link
-                  href="/sign-up"
-                  className="rounded-md bg-foreground px-6 py-3 text-sm font-medium text-background hover:opacity-90"
-                >
+                <Link href="/sign-up" className="btn-primary px-6 py-3">
                   Create an account
                 </Link>
-                <Link
-                  href="/sign-in"
-                  className="rounded-md border border-black/15 px-6 py-3 text-sm font-medium hover:bg-black/5 dark:border-white/20 dark:hover:bg-white/10"
-                >
+                <Link href="/sign-in" className="btn-secondary px-6 py-3">
                   Sign in
                 </Link>
               </>
@@ -199,12 +184,13 @@ export default async function Home() {
               </p>
             </div>
             <div className="mt-12 grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
-              {FEATURES.map((f) => (
+              {FEATURES.map((f, i) => (
                 <div
                   key={f.title}
-                  className="rounded-xl border border-black/10 bg-background p-6 dark:border-white/10"
+                  className="animate-fade-in-up rounded-xl border border-black/10 bg-background p-6 transition-all duration-300 hover:-translate-y-1 hover:border-brand/40 hover:shadow-lg hover:shadow-brand/10 dark:border-white/10"
+                  style={{ animationDelay: `${i * 0.06}s` }}
                 >
-                  <div className="mb-4 inline-flex h-10 w-10 items-center justify-center rounded-lg bg-brand text-brand-foreground">
+                  <div className="mb-4 inline-flex h-10 w-10 items-center justify-center rounded-lg bg-gradient-to-br from-brand to-brand-2 text-brand-foreground">
                     <FeatureIcon name={f.icon} />
                   </div>
                   <h3 className="font-semibold">{f.title}</h3>
@@ -230,8 +216,8 @@ export default async function Home() {
             </div>
             <ol className="mt-12 grid gap-8 sm:grid-cols-2 lg:grid-cols-4">
               {STEPS.map((s, i) => (
-                <li key={s.title} className="space-y-2">
-                  <span className="flex h-8 w-8 items-center justify-center rounded-full bg-foreground text-sm font-semibold text-background">
+                <li key={s.title} className="animate-fade-in-up space-y-2" style={{ animationDelay: `${i * 0.08}s` }}>
+                  <span className="flex h-8 w-8 items-center justify-center rounded-full bg-gradient-to-br from-brand to-brand-2 text-sm font-semibold text-brand-foreground">
                     {i + 1}
                   </span>
                   <h3 className="font-semibold">{s.title}</h3>
@@ -256,16 +242,10 @@ export default async function Home() {
             </p>
             {!userId && (
               <div className="flex gap-3 pt-2">
-                <Link
-                  href="/sign-up"
-                  className="rounded-md bg-foreground px-6 py-3 text-sm font-medium text-background hover:opacity-90"
-                >
+                <Link href="/sign-up" className="btn-primary px-6 py-3">
                   Create an account
                 </Link>
-                <Link
-                  href="/sign-in"
-                  className="rounded-md border border-black/15 px-6 py-3 text-sm font-medium hover:bg-black/5 dark:border-white/20 dark:hover:bg-white/10"
-                >
+                <Link href="/sign-in" className="btn-secondary px-6 py-3">
                   Sign in
                 </Link>
               </div>

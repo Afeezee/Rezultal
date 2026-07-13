@@ -3,6 +3,7 @@ import { requireRole } from "@/lib/roles";
 import { db } from "@/db";
 import { colleges, courses, departments, enrolments } from "@/db/schema";
 import { currentOfficerCollege } from "@/lib/auth/context";
+import { PageHeader } from "@/components/ui/PageHeader";
 import { CourseCatalogue, type CourseItem, type DeptOption } from "./CourseCatalogue";
 
 export default async function AdminCoursesPage() {
@@ -55,14 +56,10 @@ export default async function AdminCoursesPage() {
 
   return (
     <div className="space-y-6">
-      <div>
-        <h1 className="text-2xl font-semibold">Course catalogue</h1>
-        <p className="text-black/60 dark:text-white/60">
-          Institution-wide course data. Courses at a given department + level +
-          semester are what get enrolled to a cohort during workbook import.
-          Lecturers are assigned to these by their HOD.
-        </p>
-      </div>
+      <PageHeader
+        title="Course catalogue"
+        subtitle="Institution-wide course data. Courses at a given department + level + semester are what get enrolled to a cohort during workbook import. Lecturers are assigned to these by their HOD."
+      />
       {departmentOptions.length === 0 ? (
         <p className="text-sm text-black/40 dark:text-white/40">
           No departments yet. Run <code>npm run db:seed-config</code>.

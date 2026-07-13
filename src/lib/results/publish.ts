@@ -5,12 +5,14 @@ import { enrolments, llmInsights, scores } from "@/db/schema";
 import { recomputeForCourse } from "@/lib/aggregation/service";
 import { notifyResultRelease } from "@/lib/email/notify";
 import { logAudit } from "@/lib/audit";
+import { generateInsight } from "@/lib/llm/insights";
 import { recomputeStudentGpa } from "./gpa";
 
 export interface PublishResult {
   published: number;
   studentsRecomputed: number;
   notified: number;
+  insightGenerated: boolean;
 }
 
 /**
@@ -34,7 +36,14 @@ export async function publishCourseResults(
       ),
     );
   const enrolmentIds = offering.map((e) => e.id);
-  if (enrolmentIds.length === 0) return { published: 0, studentsRecomputed: 0, notified: 0 };
+  if (enrolmentIds.length === 0) {
+    return {
+      published: 0,
+      studentsRecomputed: 0,
+      notified: 0,
+      insightGenerated: false,
+    };
+  }
 
   const published = await db
     .update(scores)
@@ -62,6 +71,22 @@ export async function publishCourseResults(
 
   await recomputeForCourse(db, args.courseId, args.session, args.semester);
 
+  // Best-effort course insight generation: publish should never fail just
+  // because the LLM is unavailable, but when it is configured we want the
+  // lecturer to see the insight immediately after publish.
+  let insightGenerated = false;
+  try {
+    insightGenerated =
+      (await generateInsight(db, {
+        scopeType: "course",
+        scopeId: args.courseId,
+        session: args.session,
+        semester: args.semester,
+      })) != null;
+  } catch {
+    insightGenerated = false;
+  }
+
   let notified = 0;
   for (const studentId of affected) {
     if (await notifyResultRelease(db, { studentId, session: args.session, semester: args.semester })) {
@@ -74,8 +99,19 @@ export async function publishCourseResults(
     action: "results.published",
     targetType: "course",
     targetId: args.courseId,
-    metadata: { session: args.session, semester: args.semester, published: published.length, students: affected.length },
+    metadata: {
+      session: args.session,
+      semester: args.semester,
+      published: published.length,
+      students: affected.length,
+      insightGenerated,
+    },
   });
 
-  return { published: published.length, studentsRecomputed: affected.length, notified };
+  return {
+    published: published.length,
+    studentsRecomputed: affected.length,
+    notified,
+    insightGenerated,
+  };
 }

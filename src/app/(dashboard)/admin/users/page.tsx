@@ -3,6 +3,7 @@ import { clerkClient } from "@clerk/nextjs/server";
 import { requireRole } from "@/lib/roles";
 import { db } from "@/db";
 import { colleges, departments, staff, students } from "@/db/schema";
+import { PageHeader } from "@/components/ui/PageHeader";
 import { UserRow, type CollegeOption, type DeptOption, type UserItem } from "./UserRow";
 
 export default async function AdminUsersPage() {
@@ -41,13 +42,10 @@ export default async function AdminUsersPage() {
 
   return (
     <div className="space-y-6">
-      <div>
-        <h1 className="text-2xl font-semibold">User management</h1>
-        <p className="text-black/60 dark:text-white/60">
-          Set roles. Students auto-link on sign-up from imported records; use
-          this to grant staff (lecturer/HOD) or admin access.
-        </p>
-      </div>
+      <PageHeader
+        title="User management"
+        subtitle="Set roles. Students auto-link on sign-up from imported records; use this to grant staff (lecturer/HOD) or admin access."
+      />
       <div className="space-y-3">
         {users.map((u) => (
           <UserRow key={u.clerkUserId} user={u} departments={departmentOptions} colleges={collegeOptions} />

@@ -4,9 +4,10 @@ import { eq } from "drizzle-orm";
 import { revalidatePath } from "next/cache";
 import { auth, clerkClient } from "@clerk/nextjs/server";
 import { db } from "@/db";
-import { collegeOfficers, staff } from "@/db/schema";
+import { collegeOfficers } from "@/db/schema";
 import { isCurrentUserAdmin } from "@/lib/auth/context";
 import { logAudit } from "@/lib/audit";
+import { upsertStaffRecord } from "@/lib/admin/roles";
 import type { Role } from "@/lib/roles";
 
 export interface UserActionResult {
@@ -15,15 +16,6 @@ export interface UserActionResult {
 }
 
 type Subrole = "lecturer" | "hod";
-
-async function upsertStaff(clerkUserId: string, departmentId: string, subrole: Subrole) {
-  const [existing] = await db.select({ id: staff.id }).from(staff).where(eq(staff.clerkUserId, clerkUserId)).limit(1);
-  if (existing) {
-    await db.update(staff).set({ departmentId, subrole }).where(eq(staff.id, existing.id));
-  } else {
-    await db.insert(staff).values({ clerkUserId, departmentId, subrole });
-  }
-}
 
 /** Set a user's coarse role; for staff, also (re)link their staff record. */
 export async function setUserRole(
@@ -46,7 +38,7 @@ export async function setUserRole(
     return { ok: false, message: "Department and lecturer/HOD are required for staff" };
   }
 
-  if (role === "staff") await upsertStaff(clerkUserId, departmentId, subrole);
+  if (role === "staff") await upsertStaffRecord(clerkUserId, departmentId, subrole);
 
   // Optional college-officer scoping for admins.
   await db.delete(collegeOfficers).where(eq(collegeOfficers.clerkUserId, clerkUserId));

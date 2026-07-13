@@ -33,7 +33,7 @@ export function UserRow({
   const [role, setRole] = useState<Role>(user.role ?? "student");
 
   return (
-    <div className="rounded-lg border border-black/10 p-4 dark:border-white/10">
+    <div className="surface">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div>
           <p className="font-medium">{user.name}</p>
@@ -85,7 +85,7 @@ export function UserRow({
               </select>
             </label>
           )}
-          <button disabled={pending} className="rounded-md bg-foreground px-3 py-1.5 text-sm font-medium text-background disabled:opacity-50">
+          <button disabled={pending} className="btn-primary">
             {pending ? "Saving…" : "Save"}
           </button>
           {state && <span className={`text-sm ${state.ok ? "text-emerald-600" : "text-red-600"}`}>{state.message}</span>}

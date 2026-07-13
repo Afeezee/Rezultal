@@ -37,7 +37,7 @@ export function CourseCatalogue({
 
   return (
     <div className="space-y-6">
-      <form action={createAction} className="flex flex-wrap items-end gap-2 rounded-lg border border-black/10 p-4 dark:border-white/10">
+      <form action={createAction} className="surface flex flex-wrap items-end gap-2">
         <p className="w-full text-sm font-medium">Add a course</p>
         <label className="flex flex-col text-xs">Department
           <select name="departmentId" required className={`${input} mt-0.5`} defaultValue={deptFilter}>
@@ -64,7 +64,7 @@ export function CourseCatalogue({
             <option value="second">Second</option>
           </select>
         </label>
-        <button disabled={creating} className="rounded-md bg-foreground px-3 py-1.5 text-sm font-medium text-background disabled:opacity-50">
+        <button disabled={creating} className="btn-primary">
           {creating ? "Adding…" : "Add"}
         </button>
         {createState && <p className={`w-full text-sm ${createState.ok ? "text-emerald-600" : "text-red-600"}`}>{createState.message}</p>}
@@ -79,7 +79,7 @@ export function CourseCatalogue({
         {shown.length === 0 ? (
           <p className="text-sm text-black/40 dark:text-white/40">No courses in this department yet.</p>
         ) : (
-          <div className="overflow-x-auto rounded-lg border border-black/10 dark:border-white/10">
+          <div className="overflow-x-auto surface-table">
             <table className="w-full text-sm">
               <thead className="bg-black/5 text-left dark:bg-white/5">
                 <tr><th className="px-3 py-2">Code</th><th className="px-3 py-2">Title</th><th className="px-3 py-2">Units</th><th className="px-3 py-2">Level</th><th className="px-3 py-2">Sem</th><th className="px-3 py-2">Enrolled</th><th className="px-3 py-2" /></tr>

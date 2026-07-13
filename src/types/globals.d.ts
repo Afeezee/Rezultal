@@ -26,5 +26,24 @@ declare global {
     // A matric number this user claims is theirs, awaiting admin approval
     // (set when self-claiming couldn't be auto-verified by email match).
     matricClaim?: string | null;
+    // Full details submitted with a student claim, so an admin can either
+    // link to an existing (unlinked) imported record or create a brand-new
+    // one if no match exists. Cleared once the claim is approved/rejected.
+    studentClaimDetails?: {
+      matricNo: string;
+      name: string;
+      departmentId: string;
+      level: number;
+      email?: string | null;
+      session: string;
+    } | null;
+    // Requested department + subrole for a pending staff-access request
+    // (set alongside roleStatus = "pending_staff"). Cleared on
+    // approval/rejection.
+    staffRequest?: {
+      departmentId: string;
+      subrole: "lecturer" | "hod";
+      note?: string | null;
+    } | null;
   }
 }

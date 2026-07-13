@@ -89,8 +89,147 @@ export const SCIENCE: CollegeConfig = {
   ],
 };
 
-/** The colleges already characterised; the other four follow once inspected. */
-export const SEED_COLLEGES: CollegeConfig[] = [ENGINEERING, SCIENCE];
+/**
+ * College of Law. Best-guess department shape (single LL.B programme, as is
+ * typical for a young private Nigerian law faculty) — NOT yet characterised
+ * against a real workbook. Sheet prefixes/aliases should be corrected once a
+ * real LAW workbook is inspected (see FEATURES.md → "Not yet characterised").
+ */
+export const LAW: CollegeConfig = {
+  code: "LAW",
+  name: "College of Law",
+  departments: [
+    {
+      code: "LAW",
+      name: "Law",
+      sheetPrefixes: ["LAW"],
+      matricCodes: ["LW", "LA"],
+      deptAliases: ["LAW", "PRIVATE AND PROPERTY LAW", "PUBLIC AND INTERNATIONAL LAW"],
+    },
+  ],
+};
+
+/**
+ * College of Environmental Design and Management. Best-guess department
+ * shape (typical Nigerian EDM/environmental-sciences faculty) — NOT yet
+ * characterised against a real workbook.
+ */
+export const EDM: CollegeConfig = {
+  code: "EDM",
+  name: "College of Environmental Design and Management",
+  departments: [
+    {
+      code: "ARC",
+      name: "Architecture",
+      sheetPrefixes: ["ARC"],
+      matricCodes: ["AR"],
+      deptAliases: ["ARCHITECTURE", "ARC"],
+    },
+    {
+      code: "ESM",
+      name: "Estate Management",
+      sheetPrefixes: ["ESM"],
+      matricCodes: ["ES"],
+      deptAliases: ["ESTATE MANAGEMENT", "ESM", "ESTATE MGT"],
+    },
+    {
+      code: "URP",
+      name: "Urban and Regional Planning",
+      sheetPrefixes: ["URP"],
+      matricCodes: ["UP"],
+      deptAliases: ["URBAN AND REGIONAL PLANNING", "URP", "URBAN & REGIONAL PLANNING"],
+    },
+    {
+      code: "QTS",
+      name: "Quantity Surveying",
+      sheetPrefixes: ["QTS"],
+      matricCodes: ["QS"],
+      deptAliases: ["QUANTITY SURVEYING", "QTS", "QUANTITY SURVEY"],
+    },
+  ],
+};
+
+/**
+ * College of Management Sciences. Best-guess department shape (typical
+ * Nigerian management-sciences faculty) — NOT yet characterised against a
+ * real workbook.
+ */
+export const MANAGEMENT: CollegeConfig = {
+  code: "MGT",
+  name: "College of Management",
+  departments: [
+    {
+      code: "ACC",
+      name: "Accounting",
+      sheetPrefixes: ["ACC"],
+      matricCodes: ["AC"],
+      deptAliases: ["ACCOUNTING", "ACC", "ACCOUNTANCY"],
+    },
+    {
+      code: "BAM",
+      name: "Business Administration",
+      sheetPrefixes: ["BAM", "BUS"],
+      matricCodes: ["BA"],
+      deptAliases: ["BUSINESS ADMINISTRATION", "BAM", "BUS ADMIN"],
+    },
+    {
+      code: "ECO",
+      name: "Economics",
+      sheetPrefixes: ["ECO"],
+      matricCodes: ["EC"],
+      deptAliases: ["ECONOMICS", "ECO"],
+    },
+    {
+      code: "BFN",
+      name: "Banking and Finance",
+      sheetPrefixes: ["BFN"],
+      matricCodes: ["BF"],
+      deptAliases: ["BANKING AND FINANCE", "BFN", "BANKING & FINANCE"],
+    },
+  ],
+};
+
+/**
+ * College of Health Sciences. Best-guess department shape (a non-clinical
+ * health-sciences faculty, as is typical before a teaching hospital exists)
+ * — NOT yet characterised against a real workbook.
+ */
+export const HEALTH_SCIENCES: CollegeConfig = {
+  code: "HSC",
+  name: "College of Health Sciences",
+  departments: [
+    {
+      code: "NSC",
+      name: "Nursing Science",
+      sheetPrefixes: ["NSC", "NUR"],
+      matricCodes: ["NS"],
+      deptAliases: ["NURSING SCIENCE", "NSC", "NURSING"],
+    },
+    {
+      code: "PBH",
+      name: "Public Health",
+      sheetPrefixes: ["PBH"],
+      matricCodes: ["PH"],
+      deptAliases: ["PUBLIC HEALTH", "PBH"],
+    },
+    {
+      code: "MLS",
+      name: "Medical Laboratory Science",
+      sheetPrefixes: ["MLS"],
+      matricCodes: ["ML"],
+      deptAliases: ["MEDICAL LABORATORY SCIENCE", "MLS", "MED LAB SCIENCE"],
+    },
+  ],
+};
+
+/**
+ * All six colleges. ENG/SCI are characterised against real workbooks;
+ * LAW/EDM/MGT/HSC are seeded with best-guess departments so the college
+ * itself is immediately selectable everywhere (workbook import, course
+ * catalogue, assignments, user management) — their department vocabulary
+ * should be corrected once a real workbook for each is inspected.
+ */
+export const SEED_COLLEGES: CollegeConfig[] = [ENGINEERING, SCIENCE, LAW, EDM, MANAGEMENT, HEALTH_SCIENCES];
 
 // ── lookup helpers ───────────────────────────────────────────────────────────
 

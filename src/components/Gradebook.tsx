@@ -100,7 +100,15 @@ export function Gradebook({
   }
 
   if (loading) return <p className="text-sm text-black/40 dark:text-white/40">Loading…</p>;
-  if (rows.length === 0) return <p className="text-sm text-black/40 dark:text-white/40">No students enrolled for this offering.</p>;
+  if (rows.length === 0) {
+    return (
+      <p className="text-sm text-black/40 dark:text-white/40">
+        No students are enrolled for this offering yet. Upload the filled
+        course template above first — committing clean rows can create the
+        students/enrolments for this course automatically.
+      </p>
+    );
+  }
 
   const numCls = "w-14 rounded border border-black/15 bg-transparent px-1.5 py-0.5 dark:border-white/20";
 
@@ -136,7 +144,7 @@ export function Gradebook({
           </tbody>
         </table>
       </div>
-      <button onClick={save} disabled={saving || Object.keys(edits).length === 0} className="rounded-md bg-foreground px-4 py-1.5 text-sm font-medium text-background disabled:opacity-50">
+      <button onClick={save} disabled={saving || Object.keys(edits).length === 0} className="btn-primary">
         {saving ? "Saving…" : "Save changes"}
       </button>
     </div>
