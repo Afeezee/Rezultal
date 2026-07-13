@@ -5,9 +5,9 @@ import { ThemeToggle } from "@/components/ThemeToggle";
 
 const FEATURES = [
   {
-    title: "Fast results processing",
+    title: "Built around your own workbook",
     description:
-      "Upload a spreadsheet of scores and Rezultal maps columns, validates rows, matches students, and lets you review everything before it ever touches a transcript.",
+      "Rezultal reads the university's existing semester results workbook directly — one upload per college creates every student, cohort, and enrolment in bulk. No new format to learn.",
     icon: "upload",
   },
   {
@@ -25,7 +25,7 @@ const FEATURES = [
   {
     title: "Role-based dashboards",
     description:
-      "Students, lecturers, HODs, and admins each see exactly what they need — nothing more, nothing less — enforced end-to-end, not just hidden in the UI.",
+      "Students, lecturers, HODs, and admins — including college officers scoped to just their own college — each see exactly what they need, enforced end-to-end, not just hidden in the UI.",
     icon: "layers",
   },
   {
@@ -37,7 +37,7 @@ const FEATURES = [
   {
     title: "Instant GPA & classification",
     description:
-      "GPA, CGPA, and honours classification are computed the moment results publish, with a fully unit-tested grading engine — no spreadsheets, no manual math.",
+      "GPA, CGPA, and honours classification are computed the moment results publish, with a fully unit-tested grading engine. Totals and grades are always recomputed — never taken on faith from a spreadsheet.",
     icon: "chart",
   },
 ] as const;
@@ -46,22 +46,22 @@ const STEPS = [
   {
     title: "Sign up",
     description:
-      "Create an account with your university email. Non-student sign-ups are reviewed by an admin; students are linked in using their matric number.",
+      "Create an account with your university email. Most students are linked automatically once their college's workbook is imported; staff request access, approved by an admin.",
   },
   {
-    title: "Upload or enter scores",
+    title: "Import the semester workbook",
     description:
-      "Lecturers upload a spreadsheet or enter scores directly into the gradebook. Rezultal validates and matches every row to a student.",
+      "Once a semester, an admin uploads the college's own results workbook. Rezultal reads it, tolerates real-world messiness, and creates every student, cohort, and enrolment in bulk.",
   },
   {
-    title: "Review & publish",
+    title: "Return scores & publish",
     description:
-      "Check the preview, fix anything flagged, then publish. GPA, aggregates, and notifications go out automatically.",
+      "Lecturers return scores for their assigned courses — re-upload the filled sheet or use the in-app gradebook. Rezultal recomputes every total and grade, flags anything questionable, then publishes.",
   },
   {
     title: "Explore insights",
     description:
-      "Students, lecturers, and admins each get dashboards, charts, and AI-generated narratives tailored to their view.",
+      "Students, lecturers, HODs, and admins each get dashboards, charts, and AI-generated narratives tailored to their view.",
   },
 ] as const;
 
