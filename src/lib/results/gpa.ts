@@ -2,24 +2,12 @@ import "server-only";
 import { and, eq } from "drizzle-orm";
 import type { Db } from "@/db";
 import { courses, enrolments, gpaRecords, scores } from "@/db/schema";
-import {
-  classify,
-  computeGpa,
-  gradedFromScore,
-  type GradedCourse,
-} from "@/lib/grading";
+import { classify, computeGpa, gradedFromScore, type GradedCourse } from "@/lib/grading";
 
-type SemesterKey = `${string}__${"first" | "second"}`;
+type Key = `${string}__${"first" | "second"}`;
+const semOrder = (s: string) => (s === "first" ? 0 : 1);
 
-function semesterOrder(semester: string): number {
-  return semester === "first" ? 0 : 1;
-}
-
-/**
- * Recompute every gpa_records row for a student from their PUBLISHED scores.
- * Per-semester GPA plus running cumulative CGPA + classification. Deterministic;
- * uses only the unit-tested calc engine.
- */
+/** Recompute all gpa_records for a student from their PUBLISHED scores. */
 export async function recomputeStudentGpa(db: Db, studentId: string) {
   const rows = await db
     .select({
@@ -33,28 +21,17 @@ export async function recomputeStudentGpa(db: Db, studentId: string) {
     .innerJoin(courses, eq(courses.id, enrolments.courseId))
     .where(and(eq(enrolments.studentId, studentId), eq(scores.status, "published")));
 
-  // Group courses by (session, semester).
-  const groups = new Map<
-    SemesterKey,
-    { session: string; semester: "first" | "second"; courses: GradedCourse[] }
-  >();
+  const groups = new Map<Key, { session: string; semester: "first" | "second"; courses: GradedCourse[] }>();
   for (const r of rows) {
     if (r.totalScore == null) continue;
-    const key: SemesterKey = `${r.session}__${r.semester}`;
-    const g =
-      groups.get(key) ??
-      { session: r.session, semester: r.semester, courses: [] };
+    const key: Key = `${r.session}__${r.semester}`;
+    const g = groups.get(key) ?? { session: r.session, semester: r.semester, courses: [] };
     g.courses.push(gradedFromScore(r.creditUnits, Number(r.totalScore)));
     groups.set(key, g);
   }
 
-  // Chronological order for cumulative CGPA.
   const ordered = [...groups.values()].sort((a, b) =>
-    a.session === b.session
-      ? semesterOrder(a.semester) - semesterOrder(b.semester)
-      : a.session < b.session
-        ? -1
-        : 1,
+    a.session === b.session ? semOrder(a.semester) - semOrder(b.semester) : a.session < b.session ? -1 : 1,
   );
 
   const cumulative: GradedCourse[] = [];
@@ -63,7 +40,6 @@ export async function recomputeStudentGpa(db: Db, studentId: string) {
     const gpa = computeGpa(g.courses);
     const cgpa = computeGpa(cumulative);
     const classification = classify(cgpa);
-
     await db
       .insert(gpaRecords)
       .values({
@@ -79,6 +55,5 @@ export async function recomputeStudentGpa(db: Db, studentId: string) {
         set: { gpa: gpa.toString(), cgpa: cgpa.toString(), classification },
       });
   }
-
   return { semesters: ordered.length };
 }

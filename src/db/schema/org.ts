@@ -11,18 +11,19 @@ import { pk } from "./_shared";
 import { semesterEnum } from "./enums";
 import { adminWritePolicies, selectPolicy } from "./rls";
 
-// Institutional hierarchy: faculty → department → (course | class).
+// Institutional hierarchy: college → department → (course | cohort).
 // Reference data: readable by any authenticated user, writable only by admin.
 
-export const faculties = pgTable(
-  "faculties",
+export const colleges = pgTable(
+  "colleges",
   {
     id: pk(),
-    name: text("name").notNull().unique(),
+    code: varchar("code", { length: 10 }).notNull().unique(), // "ENG", "SCI"
+    name: text("name").notNull(),
   },
   () => [
-    selectPolicy("faculties_select", sql`true`),
-    ...adminWritePolicies("faculties"),
+    selectPolicy("colleges_select", sql`true`),
+    ...adminWritePolicies("colleges"),
   ],
 );
 
@@ -30,14 +31,39 @@ export const departments = pgTable(
   "departments",
   {
     id: pk(),
-    facultyId: uuid("faculty_id")
+    collegeId: uuid("college_id")
       .notNull()
-      .references(() => faculties.id, { onDelete: "restrict" }),
+      .references(() => colleges.id, { onDelete: "restrict" }),
+    code: varchar("code", { length: 10 }).notNull().unique(), // "CPE", "CSC"
     name: text("name").notNull(),
   },
   () => [
     selectPolicy("departments_select", sql`true`),
     ...adminWritePolicies("departments"),
+  ],
+);
+
+// Per-college parsing vocabulary, editable as DATA so a new college (or a new
+// spelling found in a workbook) is data entry, not a code change. One row per
+// department.
+export const collegeDepartmentConfig = pgTable(
+  "college_department_config",
+  {
+    id: pk(),
+    departmentId: uuid("department_id")
+      .notNull()
+      .unique()
+      .references(() => departments.id, { onDelete: "cascade" }),
+    // Sheet-name prefixes that mean this department: ["COMP", "CE"]
+    sheetPrefixes: text("sheet_prefixes").array().notNull(),
+    // Matric-number department codes: ["CE"] in U/25/CE/0643
+    matricCodes: text("matric_codes").array().notNull(),
+    // Every DEPARTMENT-column spelling (incl. known typos): ["COMP ENGR", ...]
+    deptAliases: text("dept_aliases").array().notNull(),
+  },
+  () => [
+    selectPolicy("college_department_config_select", sql`true`),
+    ...adminWritePolicies("college_department_config"),
   ],
 );
 
@@ -51,7 +77,7 @@ export const courses = pgTable(
     code: varchar("code", { length: 20 }).notNull(),
     title: text("title").notNull(),
     creditUnits: integer("credit_units").notNull(),
-    level: integer("level").notNull(), // 100, 200, ...
+    level: integer("level").notNull(), // 100..500
     semester: semesterEnum("semester").notNull(),
   },
   (t) => [
@@ -61,25 +87,25 @@ export const courses = pgTable(
   ],
 );
 
-// A "class" is a cohort: a department's students who entered in a given year
-// and are currently at a given level.
-export const classes = pgTable(
-  "classes",
+// A cohort is a department-level group for a session — maps 1:1 to a workbook
+// sheet (e.g. "COMP 300L" for 2024/2025).
+export const cohorts = pgTable(
+  "cohorts",
   {
     id: pk(),
     departmentId: uuid("department_id")
       .notNull()
       .references(() => departments.id, { onDelete: "restrict" }),
     level: integer("level").notNull(),
-    entryYear: integer("entry_year").notNull(),
+    session: varchar("session", { length: 9 }).notNull(), // "2024/2025"
   },
   (t) => [
-    unique("classes_dept_level_entry_unique").on(
+    unique("cohorts_dept_level_session_unique").on(
       t.departmentId,
       t.level,
-      t.entryYear,
+      t.session,
     ),
-    selectPolicy("classes_select", sql`true`),
-    ...adminWritePolicies("classes"),
+    selectPolicy("cohorts_select", sql`true`),
+    ...adminWritePolicies("cohorts"),
   ],
 );

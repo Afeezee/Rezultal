@@ -3,13 +3,13 @@ import { eq } from "drizzle-orm";
 import { db } from "@/db";
 import { courses } from "@/db/schema";
 import { requireRole } from "@/lib/roles";
-import { currentStaff, staffTeaches } from "@/lib/auth/context";
+import { currentStaff, staffAssigned } from "@/lib/auth/context";
 import { getAggregate } from "@/lib/aggregation/query";
-import UploadWizard from "@/components/UploadWizard";
-import Gradebook from "@/components/Gradebook";
-import PublishButton from "@/components/PublishButton";
-import InsightCard from "@/components/InsightCard";
+import { ScoreReturn } from "@/components/ScoreReturn";
+import { Gradebook } from "@/components/Gradebook";
+import { PublishButton } from "@/components/PublishButton";
 import GradeDistributionChart from "@/components/GradeDistributionChart";
+import InsightCard from "@/components/InsightCard";
 
 export default async function CourseWorkspace({
   params,
@@ -22,17 +22,14 @@ export default async function CourseWorkspace({
   const { courseId } = await params;
   const sp = await searchParams;
 
-  const staff = await currentStaff();
-  if (!staff) redirect("/staff");
-
+  const me = await currentStaff();
+  if (!me) redirect("/staff");
   const session = sp.session;
   const semester = sp.semester === "second" ? "second" : "first";
   if (!session) redirect("/staff");
+  if (!(await staffAssigned(me.id, courseId, session, semester))) redirect("/staff");
 
-  const teaches = await staffTeaches(staff.id, courseId, session, semester);
-  if (!teaches) redirect("/staff");
-
-  const course = await db.query.courses.findFirst({ where: eq(courses.id, courseId) });
+  const [course] = await db.select().from(courses).where(eq(courses.id, courseId)).limit(1);
   if (!course) redirect("/staff");
 
   const aggregate = await getAggregate(db, "course", courseId, session, semester);
@@ -40,11 +37,9 @@ export default async function CourseWorkspace({
   return (
     <div className="space-y-8">
       <div>
-        <h1 className="text-2xl font-semibold">
-          {course.code} — {course.title}
-        </h1>
+        <h1 className="text-2xl font-semibold">{course.code} — {course.title}</h1>
         <p className="text-black/60 dark:text-white/60">
-          {session} · {semester === "first" ? "First" : "Second"} semester
+          {session} · {semester === "first" ? "First" : "Second"} semester · {course.level}L
         </p>
       </div>
 
@@ -58,23 +53,16 @@ export default async function CourseWorkspace({
             </p>
           )}
         </div>
-        <InsightCard
-          scopeType="course"
-          scopeId={courseId}
-          session={session}
-          semester={semester}
-          canGenerate
-          title="Course insight"
-        />
+        <InsightCard scopeType="course" scopeId={courseId} session={session} semester={semester} canGenerate title="Course insight" />
       </section>
 
       <section>
-        <h2 className="mb-3 text-lg font-medium">Spreadsheet upload</h2>
-        <UploadWizard courseId={courseId} session={session} semester={semester} />
+        <h2 className="mb-3 text-lg font-medium">Score return</h2>
+        <ScoreReturn courseId={courseId} session={session} semester={semester} />
       </section>
 
       <section>
-        <h2 className="mb-3 text-lg font-medium">Manual gradebook</h2>
+        <h2 className="mb-3 text-lg font-medium">Gradebook</h2>
         <Gradebook courseId={courseId} session={session} semester={semester} />
       </section>
 

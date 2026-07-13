@@ -1,39 +1,44 @@
 import "server-only";
 import { eq } from "drizzle-orm";
 import { db } from "@/db";
-import { classes, courses, departments } from "@/db/schema";
+import { cohorts, courses, departments } from "@/db/schema";
 import {
+  adminCanAccessCollege,
   currentStaff,
   currentStudent,
   isCurrentUserAdmin,
-  staffTeaches,
+  staffAssigned,
 } from "@/lib/auth/context";
-import type { InsightScope, ScopeRef } from "./insights";
+import type { ScopeRef, InsightScope } from "./insights";
 
-/** department_id that a scope resolves to, for HOD access checks. */
-async function scopeDepartmentId(
-  scopeType: InsightScope,
-  scopeId: string,
-): Promise<string | null> {
-  if (scopeType === "department") return scopeId;
-  if (scopeType === "course") {
-    const c = await db.query.courses.findFirst({ where: eq(courses.id, scopeId) });
+async function scopeDepartmentId(scope: InsightScope, id: string): Promise<string | null> {
+  if (scope === "department") return id;
+  if (scope === "course") {
+    const c = await db.query.courses.findFirst({ where: eq(courses.id, id) });
     return c?.departmentId ?? null;
   }
-  if (scopeType === "class") {
-    const c = await db.query.classes.findFirst({ where: eq(classes.id, scopeId) });
+  if (scope === "cohort") {
+    const c = await db.query.cohorts.findFirst({ where: eq(cohorts.id, id) });
     return c?.departmentId ?? null;
   }
-  return null; // faculty and student scopes resolved separately
+  return null;
 }
 
-/**
- * Mirrors the RLS SELECT policies on llm_insights/aggregates in application
- * code (owner client is used until Neon Authorize is live — see
- * lib/auth/context.ts). Keep in sync with src/db/schema/analytics.ts.
- */
+async function scopeCollegeId(scope: InsightScope, id: string): Promise<string | null> {
+  if (scope === "college") return id;
+  const deptId = await scopeDepartmentId(scope, id);
+  if (!deptId) return null;
+  const d = await db.query.departments.findFirst({ where: eq(departments.id, deptId) });
+  return d?.collegeId ?? null;
+}
+
+/** Mirrors the RLS SELECT policies on llm_insights/aggregates in app code. */
 export async function canViewScope(ref: ScopeRef): Promise<boolean> {
-  if (await isCurrentUserAdmin()) return true;
+  if (await isCurrentUserAdmin()) {
+    if (ref.scopeType === "university") return true;
+    const collegeId = await scopeCollegeId(ref.scopeType, ref.scopeId);
+    return collegeId ? adminCanAccessCollege(collegeId) : true;
+  }
 
   if (ref.scopeType === "student") {
     const student = await currentStudent();
@@ -44,19 +49,9 @@ export async function canViewScope(ref: ScopeRef): Promise<boolean> {
   if (!staff) return false;
 
   if (ref.scopeType === "course") {
-    if (await staffTeaches(staff.id, ref.scopeId, ref.session, ref.semester)) {
-      return true;
-    }
+    if (await staffAssigned(staff.id, ref.scopeId, ref.session, ref.semester)) return true;
   }
-
-  if (staff.role !== "hod") return false;
-
-  if (ref.scopeType === "faculty") {
-    const dept = await db.query.departments.findFirst({
-      where: eq(departments.id, staff.departmentId),
-    });
-    return !!dept && dept.facultyId === ref.scopeId;
-  }
+  if (staff.subrole !== "hod") return false;
 
   const deptId = await scopeDepartmentId(ref.scopeType, ref.scopeId);
   return deptId === staff.departmentId;

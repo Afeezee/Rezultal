@@ -3,31 +3,22 @@ import { and, eq } from "drizzle-orm";
 import type { Db } from "@/db";
 import {
   aggregates,
-  classes,
+  cohorts,
+  colleges,
   courses,
   departments,
   enrolments,
-  faculties,
   gpaRecords,
   llmInsights,
   scores,
 } from "@/db/schema";
+import { UNIVERSITY_SCOPE_ID } from "@/db/schema/analytics";
 import { meanDelta } from "@/lib/aggregation/compute";
 import { PASS_MARK } from "@/lib/grading";
-import { groqChat, groqModel, isGroqConfigured } from "./groq";
-import {
-  courseInsightPrompt,
-  scopeInsightPrompt,
-  studentInsightPrompt,
-} from "./prompts";
-import type { ChatMessage } from "./groq";
+import { groqChat, groqModel, isGroqConfigured, type ChatMessage } from "./groq";
+import { courseInsightPrompt, scopeInsightPrompt, studentInsightPrompt } from "./prompts";
 
-export type InsightScope =
-  | "student"
-  | "course"
-  | "class"
-  | "department"
-  | "faculty";
+export type InsightScope = "student" | "course" | "cohort" | "department" | "college" | "university";
 
 export interface ScopeRef {
   scopeType: InsightScope;
@@ -36,7 +27,6 @@ export interface ScopeRef {
   semester: "first" | "second";
 }
 
-/** The prior semester for trend comparison. */
 function previousSemester(session: string, semester: "first" | "second") {
   if (semester === "second") return { session, semester: "first" as const };
   const [a, b] = session.split("/").map(Number);
@@ -44,7 +34,6 @@ function previousSemester(session: string, semester: "first" | "second") {
   return { session: `${a - 1}/${b - 1}`, semester: "second" as const };
 }
 
-/** Cached insight text, or null. Never triggers generation (safe for render). */
 export async function getCachedInsight(db: Db, ref: ScopeRef) {
   return db.query.llmInsights.findFirst({
     where: and(
@@ -66,6 +55,23 @@ async function aggregateMean(db: Db, ref: ScopeRef): Promise<number | null> {
     ),
   });
   return row?.meanScore != null ? Number(row.meanScore) : null;
+}
+
+async function scopeLabel(db: Db, scope: InsightScope, id: string): Promise<string> {
+  if (scope === "department") {
+    const d = await db.query.departments.findFirst({ where: eq(departments.id, id) });
+    return d ? `Department of ${d.name}` : "Department";
+  }
+  if (scope === "college") {
+    const c = await db.query.colleges.findFirst({ where: eq(colleges.id, id) });
+    return c ? c.name : "College";
+  }
+  if (scope === "cohort") {
+    const c = await db.query.cohorts.findFirst({ where: eq(cohorts.id, id) });
+    return c ? `${c.level}L cohort (${c.session})` : "Cohort";
+  }
+  if (scope === "university") return "The University";
+  return "Scope";
 }
 
 async function buildMessages(db: Db, ref: ScopeRef): Promise<ChatMessage[] | null> {
@@ -90,9 +96,7 @@ async function buildMessages(db: Db, ref: ScopeRef): Promise<ChatMessage[] | nul
           eq(scores.status, "published"),
         ),
       );
-    const coursesBelowPass = sem.filter(
-      (s) => s.total != null && Number(s.total) < PASS_MARK,
-    ).length;
+    const coursesBelowPass = sem.filter((s) => s.total != null && Number(s.total) < PASS_MARK).length;
     return studentInsightPrompt({
       session: ref.session,
       semester: ref.semester,
@@ -115,63 +119,29 @@ async function buildMessages(db: Db, ref: ScopeRef): Promise<ChatMessage[] | nul
   if (!agg) return null;
 
   const prev = previousSemester(ref.session, ref.semester);
-  const prevMean = prev
-    ? await aggregateMean(db, { ...ref, ...prev })
-    : null;
+  const prevMean = prev ? await aggregateMean(db, { ...ref, ...prev }) : null;
   const common = {
     session: ref.session,
     semester: ref.semester,
     meanScore: agg.meanScore != null ? Number(agg.meanScore) : null,
     passRate: agg.passRate != null ? Number(agg.passRate) : null,
     gradeDistribution: (agg.gradeDistribution ?? {}) as Record<string, number>,
-    trendDelta: meanDelta(
-      agg.meanScore != null ? Number(agg.meanScore) : null,
-      prevMean,
-    ),
+    trendDelta: meanDelta(agg.meanScore != null ? Number(agg.meanScore) : null, prevMean),
   };
 
   if (ref.scopeType === "course") {
-    const course = await db.query.courses.findFirst({
-      where: eq(courses.id, ref.scopeId),
-    });
+    const course = await db.query.courses.findFirst({ where: eq(courses.id, ref.scopeId) });
     if (!course) return null;
-    return courseInsightPrompt({
-      ...common,
-      courseCode: course.code,
-      courseTitle: course.title,
-    });
+    return courseInsightPrompt({ ...common, courseCode: course.code, courseTitle: course.title });
   }
-
-  const label = await scopeLabel(db, ref.scopeType, ref.scopeId);
-  return scopeInsightPrompt({ ...common, scopeLabel: label });
+  return scopeInsightPrompt({ ...common, scopeLabel: await scopeLabel(db, ref.scopeType, ref.scopeId) });
 }
 
-async function scopeLabel(db: Db, scope: InsightScope, id: string): Promise<string> {
-  if (scope === "department") {
-    const d = await db.query.departments.findFirst({ where: eq(departments.id, id) });
-    return d ? `Department of ${d.name}` : "Department";
-  }
-  if (scope === "faculty") {
-    const f = await db.query.faculties.findFirst({ where: eq(faculties.id, id) });
-    return f ? `Faculty of ${f.name}` : "Faculty";
-  }
-  if (scope === "class") {
-    const c = await db.query.classes.findFirst({ where: eq(classes.id, id) });
-    return c ? `${c.level} Level cohort (${c.entryYear} entry)` : "Class";
-  }
-  return "Scope";
-}
-
-/**
- * Generate (or regenerate) and cache the insight for a scope. Call from a
- * queued job / explicit trigger — NEVER inline in a page render. Returns the
- * text, or null if there's no data or Groq isn't configured.
- */
+/** Generate + cache the insight for a scope. Explicit trigger only. */
 export async function generateInsight(db: Db, ref: ScopeRef): Promise<string | null> {
   if (!isGroqConfigured()) return null;
   const messages = await buildMessages(db, ref);
   if (!messages) return null;
-
   const text = await groqChat(messages);
 
   await db
@@ -186,29 +156,14 @@ export async function generateInsight(db: Db, ref: ScopeRef): Promise<string | n
       stale: false,
     })
     .onConflictDoUpdate({
-      target: [
-        llmInsights.scopeType,
-        llmInsights.scopeId,
-        llmInsights.session,
-        llmInsights.semester,
-      ],
-      set: {
-        insightText: text,
-        modelUsed: groqModel(),
-        stale: false,
-        generatedAt: new Date(),
-      },
+      target: [llmInsights.scopeType, llmInsights.scopeId, llmInsights.session, llmInsights.semester],
+      set: { insightText: text, modelUsed: groqModel(), stale: false, generatedAt: new Date() },
     });
-
   return text;
 }
 
-/** Regenerate all stale insights (for a queued worker). Returns count done. */
-export async function regenerateStaleInsights(db: Db, limit = 20): Promise<number> {
-  const stale = await db.query.llmInsights.findMany({
-    where: eq(llmInsights.stale, true),
-    limit,
-  });
+export async function regenerateStaleInsights(db: Db, limit = 50): Promise<number> {
+  const stale = await db.query.llmInsights.findMany({ where: eq(llmInsights.stale, true), limit });
   let done = 0;
   for (const row of stale) {
     try {
@@ -220,8 +175,10 @@ export async function regenerateStaleInsights(db: Db, limit = 20): Promise<numbe
       });
       done++;
     } catch {
-      // leave stale; a later run retries
+      /* leave stale; a later run retries */
     }
   }
   return done;
 }
+
+export { UNIVERSITY_SCOPE_ID };

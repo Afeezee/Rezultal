@@ -4,6 +4,7 @@ import type { Db } from "@/db";
 import { enrolments, llmInsights, scores } from "@/db/schema";
 import { recomputeForCourse } from "@/lib/aggregation/service";
 import { notifyResultRelease } from "@/lib/email/notify";
+import { logAudit } from "@/lib/audit";
 import { recomputeStudentGpa } from "./gpa";
 
 export interface PublishResult {
@@ -14,15 +15,13 @@ export interface PublishResult {
 
 /**
  * Publish a course offering's validated scores and run the full downstream
- * pipeline: flip `validated` → `published`, recompute each affected student's
- * GPA/CGPA, recompute course/class/department/faculty aggregates (which marks
- * insights stale), and send result-release notifications.
- *
- * Runs with the owner client (trusted server-side work across students).
+ * pipeline: flip validated → published, recompute each affected student's
+ * GPA/CGPA, recompute aggregates at every scope (which marks insights stale),
+ * and send result-release notifications. Owner client (trusted cross-student).
  */
 export async function publishCourseResults(
   db: Db,
-  args: { courseId: string; session: string; semester: "first" | "second" },
+  args: { courseId: string; session: string; semester: "first" | "second"; actorClerkUserId: string },
 ): Promise<PublishResult> {
   const offering = await db
     .select({ id: enrolments.id, studentId: enrolments.studentId })
@@ -35,9 +34,7 @@ export async function publishCourseResults(
       ),
     );
   const enrolmentIds = offering.map((e) => e.id);
-  if (enrolmentIds.length === 0) {
-    return { published: 0, studentsRecomputed: 0, notified: 0 };
-  }
+  if (enrolmentIds.length === 0) return { published: 0, studentsRecomputed: 0, notified: 0 };
 
   const published = await db
     .update(scores)
@@ -45,20 +42,11 @@ export async function publishCourseResults(
     .where(and(inArray(scores.enrolmentId, enrolmentIds), eq(scores.status, "validated")))
     .returning({ enrolmentId: scores.enrolmentId });
 
-  const publishedEnrolmentIds = new Set(published.map((p) => p.enrolmentId));
-  const affectedStudents = [
-    ...new Set(
-      offering
-        .filter((e) => publishedEnrolmentIds.has(e.id))
-        .map((e) => e.studentId),
-    ),
-  ];
+  const publishedIds = new Set(published.map((p) => p.enrolmentId));
+  const affected = [...new Set(offering.filter((e) => publishedIds.has(e.id)).map((e) => e.studentId))];
 
-  for (const studentId of affectedStudents) {
+  for (const studentId of affected) {
     await recomputeStudentGpa(db, studentId);
-    // Invalidate any cached personal insight for the semester just published
-    // (mirrors how recomputeAggregate marks course/class/dept/faculty insights
-    // stale). No-op if no insight has been generated for this student yet.
     await db
       .update(llmInsights)
       .set({ stale: true })
@@ -75,18 +63,19 @@ export async function publishCourseResults(
   await recomputeForCourse(db, args.courseId, args.session, args.semester);
 
   let notified = 0;
-  for (const studentId of affectedStudents) {
-    const ok = await notifyResultRelease(db, {
-      studentId,
-      session: args.session,
-      semester: args.semester,
-    });
-    if (ok) notified++;
+  for (const studentId of affected) {
+    if (await notifyResultRelease(db, { studentId, session: args.session, semester: args.semester })) {
+      notified++;
+    }
   }
 
-  return {
-    published: published.length,
-    studentsRecomputed: affectedStudents.length,
-    notified,
-  };
+  await logAudit(db, {
+    actorClerkUserId: args.actorClerkUserId,
+    action: "results.published",
+    targetType: "course",
+    targetId: args.courseId,
+    metadata: { session: args.session, semester: args.semester, published: published.length, students: affected.length },
+  });
+
+  return { published: published.length, studentsRecomputed: affected.length, notified };
 }

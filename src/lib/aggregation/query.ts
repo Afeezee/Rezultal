@@ -1,7 +1,7 @@
 import "server-only";
 import { and, eq } from "drizzle-orm";
 import type { Db } from "@/db";
-import { aggregates, departments, faculties } from "@/db/schema";
+import { aggregates, colleges, departments } from "@/db/schema";
 import type { AggregateScope } from "./service";
 
 export async function getAggregate(
@@ -11,14 +11,18 @@ export async function getAggregate(
   session: string,
   semester: "first" | "second",
 ) {
-  const row = await db.query.aggregates.findFirst({
-    where: and(
-      eq(aggregates.scopeType, scopeType),
-      eq(aggregates.scopeId, scopeId),
-      eq(aggregates.session, session),
-      eq(aggregates.semester, semester),
-    ),
-  });
+  const [row] = await db
+    .select()
+    .from(aggregates)
+    .where(
+      and(
+        eq(aggregates.scopeType, scopeType),
+        eq(aggregates.scopeId, scopeId),
+        eq(aggregates.session, session),
+        eq(aggregates.semester, semester),
+      ),
+    )
+    .limit(1);
   if (!row) return null;
   return {
     meanScore: row.meanScore != null ? Number(row.meanScore) : null,
@@ -28,32 +32,33 @@ export async function getAggregate(
   };
 }
 
-export interface DepartmentSummary {
+export interface DeptSummary {
   id: string;
+  code: string;
   name: string;
-  facultyId: string;
+  collegeId: string;
   meanScore: number | null;
   passRate: number | null;
 }
 
-/** Every department in a faculty (or all departments), with their aggregate. */
+/** Departments (optionally within a college) with their aggregate for a term. */
 export async function listDepartmentSummaries(
   db: Db,
   session: string,
   semester: "first" | "second",
-  facultyId?: string,
-): Promise<DepartmentSummary[]> {
-  const depts = facultyId
-    ? await db.query.departments.findMany({ where: eq(departments.facultyId, facultyId) })
-    : await db.query.departments.findMany();
-
-  const out: DepartmentSummary[] = [];
-  for (const d of depts) {
+  collegeId?: string,
+): Promise<DeptSummary[]> {
+  const deptRows = collegeId
+    ? await db.select().from(departments).where(eq(departments.collegeId, collegeId))
+    : await db.select().from(departments);
+  const out: DeptSummary[] = [];
+  for (const d of deptRows) {
     const agg = await getAggregate(db, "department", d.id, session, semester);
     out.push({
       id: d.id,
+      code: d.code,
       name: d.name,
-      facultyId: d.facultyId,
+      collegeId: d.collegeId,
       meanScore: agg?.meanScore ?? null,
       passRate: agg?.passRate ?? null,
     });
@@ -61,14 +66,16 @@ export async function listDepartmentSummaries(
   return out;
 }
 
-export async function listFaculties(db: Db) {
-  return db.query.faculties.findMany();
+export async function listColleges(db: Db) {
+  return db.select().from(colleges).orderBy(colleges.code);
 }
 
-export async function getFaculty(db: Db, id: string) {
-  return db.query.faculties.findFirst({ where: eq(faculties.id, id) });
+export async function getCollege(db: Db, id: string) {
+  const [row] = await db.select().from(colleges).where(eq(colleges.id, id)).limit(1);
+  return row ?? null;
 }
 
 export async function getDepartment(db: Db, id: string) {
-  return db.query.departments.findFirst({ where: eq(departments.id, id) });
+  const [row] = await db.select().from(departments).where(eq(departments.id, id)).limit(1);
+  return row ?? null;
 }

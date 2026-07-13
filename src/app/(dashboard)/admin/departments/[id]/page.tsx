@@ -2,6 +2,7 @@ import { redirect } from "next/navigation";
 import { requireRole } from "@/lib/roles";
 import { db } from "@/db";
 import { getAggregate, getDepartment } from "@/lib/aggregation/query";
+import { adminCanAccessCollege } from "@/lib/auth/context";
 import GradeDistributionChart from "@/components/GradeDistributionChart";
 import InsightCard from "@/components/InsightCard";
 import AtRiskList from "@/components/AtRiskList";
@@ -22,13 +23,14 @@ export default async function DepartmentDetail({
 
   const dept = await getDepartment(db, id);
   if (!dept) redirect("/admin");
+  if (!(await adminCanAccessCollege(dept.collegeId))) redirect("/admin");
 
   const aggregate = await getAggregate(db, "department", id, session, semester);
 
   return (
     <div className="space-y-8">
       <div>
-        <h1 className="text-2xl font-semibold">{dept.name}</h1>
+        <h1 className="text-2xl font-semibold">{dept.code} — {dept.name}</h1>
         <p className="text-black/60 dark:text-white/60">
           {session} · {semester === "first" ? "First" : "Second"} semester
         </p>
@@ -44,14 +46,7 @@ export default async function DepartmentDetail({
             </p>
           )}
         </div>
-        <InsightCard
-          scopeType="department"
-          scopeId={id}
-          session={session}
-          semester={semester}
-          canGenerate
-          title="Department insight"
-        />
+        <InsightCard scopeType="department" scopeId={id} session={session} semester={semester} canGenerate title="Department insight" />
       </section>
 
       <section>

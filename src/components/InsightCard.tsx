@@ -1,7 +1,13 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import type { InsightScope } from "@/lib/llm/insights";
+export type InsightScope =
+  | "student"
+  | "course"
+  | "cohort"
+  | "department"
+  | "college"
+  | "university";
 
 interface Props {
   scopeType: InsightScope;

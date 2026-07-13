@@ -14,30 +14,32 @@ import { createdAt, pk } from "./_shared";
 import { classificationEnum, scopeTypeEnum, semesterEnum } from "./enums";
 import { students } from "./people";
 import {
+  callerAssigned,
   currentHodDeptId,
   currentStudentId,
   isAdmin,
   selectPolicy,
 } from "./rls";
 
-// SQL: does the given (scope_type, scope_id) fall within the caller's HOD
-// department (directly, or via its faculty/courses/classes)?
+/** scope_id for university-wide rows (there is exactly one university). */
+export const UNIVERSITY_SCOPE_ID = "00000000-0000-0000-0000-000000000000";
+
+// SQL: does the (scope_type, scope_id) fall within the caller's HOD dept?
 function hodScopeMatch(scopeType: unknown, scopeId: unknown) {
   return sql`(
     (${scopeType} = 'department' and ${scopeId} = ${currentHodDeptId})
-    or (${scopeType} = 'faculty' and ${scopeId} = (select d.faculty_id from departments d where d.id = ${currentHodDeptId}))
     or (${scopeType} = 'course' and ${scopeId} in (select c.id from courses c where c.department_id = ${currentHodDeptId}))
-    or (${scopeType} = 'class' and ${scopeId} in (select cl.id from classes cl where cl.department_id = ${currentHodDeptId}))
+    or (${scopeType} = 'cohort' and ${scopeId} in (select ch.id from cohorts ch where ch.department_id = ${currentHodDeptId}))
   )`;
 }
 
-// SQL: is this a course scope for a course the caller teaches?
+// SQL: is this a course scope for a course the caller is assigned to?
 function lecturerCourseScopeMatch(scopeType: unknown, scopeId: unknown) {
-  return sql`(${scopeType} = 'course' and app.caller_teaches(${scopeId}))`;
+  return sql`(${scopeType} = 'course' and ${callerAssigned(scopeId)})`;
 }
 
 // Deterministic per-student GPA/CGPA per session/semester (computed by the
-// unit-tested calculation engine, never the LLM). Writes happen via the owner
+// unit-tested calculation engine, never the LLM). Written via the owner
 // client, so only SELECT policies exist for authenticated users.
 export const gpaRecords = pgTable(
   "gpa_records",
@@ -66,8 +68,8 @@ export const gpaRecords = pgTable(
   ],
 );
 
-// Rolled-up statistics per scope. scope_id is polymorphic (course/class/
-// department/faculty id) — no FK, resolved in application code by scope_type.
+// Rolled-up statistics per scope. scope_id is polymorphic (course/cohort/
+// department/college id, or UNIVERSITY_SCOPE_ID) — resolved by scope_type.
 export const aggregates = pgTable(
   "aggregates",
   {
@@ -104,8 +106,8 @@ export const aggregates = pgTable(
   ],
 );
 
-// Cached LLM narrative per scope. `stale` is flipped true when the underlying
-// aggregate changes; regeneration is lazy/queued, never on page render.
+// Cached LLM narrative per scope. `stale` flips true when the underlying
+// aggregate changes; regeneration is lazy/explicit, never on page render.
 export const llmInsights = pgTable(
   "llm_insights",
   {
@@ -126,17 +128,14 @@ export const llmInsights = pgTable(
       t.session,
       t.semester,
     ),
-    // Student: only their own personal insight.
     selectPolicy(
       "llm_insights_student_select",
       sql`(${t.scopeType} = 'student' and ${t.scopeId} = ${currentStudentId})`,
     ),
-    // Lecturer: insights for courses they teach.
     selectPolicy(
       "llm_insights_lecturer_select",
       lecturerCourseScopeMatch(t.scopeType, t.scopeId),
     ),
-    // HOD: insights scoped to their department/faculty/courses/classes.
     selectPolicy(
       "llm_insights_hod_select",
       hodScopeMatch(t.scopeType, t.scopeId),

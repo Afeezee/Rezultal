@@ -6,9 +6,9 @@ import { ThemeToggle } from "@/components/ThemeToggle";
 
 const ADMIN_LINKS = [
   { href: "/admin", label: "Overview" },
-  { href: "/admin/users", label: "Users" },
+  { href: "/admin/import", label: "Workbook import" },
   { href: "/admin/courses", label: "Courses" },
-  { href: "/admin/link", label: "Link accounts" },
+  { href: "/admin/users", label: "Users" },
   { href: "/admin/audit", label: "Audit log" },
 ];
 

@@ -11,7 +11,7 @@
     "test": "vitest run",
     "test:watch": "vitest",
     "db:generate": "drizzle-kit generate",
-    "db:migrate": "drizzle-kit migrate",
+    "db:migrate": "tsx scripts/apply-migrations.ts",
     "db:push": "drizzle-kit push",
     "db:studio": "drizzle-kit studio",
     "db:check": "tsx scripts/db-check.ts",
@@ -22,13 +22,10 @@
     "db:free-auth-schema-name": "tsx scripts/run-sql.ts rls-free-auth-schema-name.sql",
     "db:adopt-neon-role": "tsx scripts/run-sql.ts rls-adopt-neon-role.sql",
     "db:test-rls": "tsx scripts/rls-test.ts",
-    "db:test-pipeline": "node --conditions=react-server --import tsx scripts/pipeline-test.ts",
-    "db:seed": "node --conditions=react-server --import tsx scripts/seed.ts",
-    "db:set-clerk-role": "tsx scripts/set-clerk-role.ts",
-    "db:assign-staff-role": "tsx scripts/assign-staff-role.ts",
-    "db:provision-demo-staff": "tsx scripts/provision-demo-staff.ts",
-    "db:generate-insights": "node --conditions=react-server --import tsx scripts/generate-insights.ts",
-    "db:seed-sample-insights": "tsx scripts/seed-sample-insights.ts"
+    "db:test-phase1": "node --conditions=react-server --import tsx scripts/phase1-test.ts",
+    "db:seed-config": "node --conditions=react-server --import tsx scripts/seed-config.ts",
+    "db:seed-demo": "node --conditions=react-server --import tsx scripts/seed-demo.ts",
+    "db:set-clerk-role": "tsx scripts/set-clerk-role.ts"
   },
   "dependencies": {
     "@clerk/nextjs": "^7.5.16",

@@ -1,5 +1,6 @@
 import { sql } from "drizzle-orm";
 import {
+  boolean,
   integer,
   jsonb,
   pgTable,
@@ -8,71 +9,98 @@ import {
   varchar,
 } from "drizzle-orm/pg-core";
 import { createdAt, pk } from "./_shared";
-import { matchStatusEnum, semesterEnum, uploadStatusEnum } from "./enums";
-import { courses } from "./org";
-import { staff, students } from "./people";
-import { scores } from "./scores";
 import {
-  currentStaffId,
+  matchStatusEnum,
+  semesterEnum,
+  uploadPhaseEnum,
+  uploadStatusEnum,
+} from "./enums";
+import { colleges, courses } from "./org";
+import { students } from "./people";
+import {
+  adminForCollege,
+  authUserId,
   isAdmin,
   selectPolicy,
   writePolicies,
 } from "./rls";
 
-// One spreadsheet upload for a course/session/semester. Owned by the
-// uploading lecturer; only they (or an admin) can see or mutate it.
-export const scoreUploads = pgTable(
-  "score_uploads",
+/** Per-sheet summary stored on the upload for the review screen. */
+export interface SheetSummary {
+  sheetName: string;
+  departmentCode: string | null;
+  level: number | null;
+  totalRows: number;
+  okRows: number;
+  flaggedRows: number;
+  /** sheet-level problems, e.g. unrecognized sheet name */
+  issues: string[];
+}
+
+// One uploaded workbook (Phase 1 identity import) or one returned filled
+// sheet (Phase 2 score return — courseId set, usually a single sheet).
+export const workbookUploads = pgTable(
+  "workbook_uploads",
   {
     id: pk(),
-    lecturerId: uuid("lecturer_id")
+    collegeId: uuid("college_id")
       .notNull()
-      .references(() => staff.id, { onDelete: "restrict" }),
-    courseId: uuid("course_id")
-      .notNull()
-      .references(() => courses.id, { onDelete: "restrict" }),
+      .references(() => colleges.id, { onDelete: "restrict" }),
+    // Clerk user id of the uploader (admins may have no staff row).
+    uploadedBy: text("uploaded_by").notNull(),
     session: varchar("session", { length: 9 }).notNull(),
     semester: semesterEnum("semester").notNull(),
+    phase: uploadPhaseEnum("phase").notNull(),
+    // Phase 2 only: which course the returned sheet carries scores for.
+    courseId: uuid("course_id").references(() => courses.id, {
+      onDelete: "restrict",
+    }),
     fileName: text("file_name").notNull(),
-    originalHeaders: jsonb("original_headers").$type<string[]>(),
-    columnMapping: jsonb("column_mapping").$type<Record<string, string>>(),
+    sheetSummary: jsonb("sheet_summary").$type<SheetSummary[]>(),
     status: uploadStatusEnum("status").notNull().default("parsed"),
-    errorLog: jsonb("error_log").$type<unknown[]>(),
     uploadedAt: createdAt(),
   },
   (t) => {
-    const owns = sql`(${t.lecturerId} = ${currentStaffId} or ${isAdmin})`;
+    const owns = sql`(${t.uploadedBy} = ${authUserId} or ${adminForCollege(t.collegeId)})`;
     return [
-      selectPolicy("score_uploads_owner_select", owns),
-      ...writePolicies("score_uploads_owner", owns),
+      selectPolicy("workbook_uploads_select", owns),
+      ...writePolicies("workbook_uploads_owner", owns),
     ];
   },
 );
 
-// One raw row from an upload, with its match resolution. Access follows the
-// parent upload's ownership.
-export const scoreUploadRows = pgTable(
-  "score_upload_rows",
+// One row per parsed sheet row, with validation flags and match resolution.
+export const uploadRows = pgTable(
+  "upload_rows",
   {
     id: pk(),
     uploadId: uuid("upload_id")
       .notNull()
-      .references(() => scoreUploads.id, { onDelete: "cascade" }),
-    rowIndex: integer("row_index").notNull(),
+      .references(() => workbookUploads.id, { onDelete: "cascade" }),
+    sheetName: text("sheet_name").notNull(),
+    rowIndex: integer("row_index").notNull(), // 1-based sheet row number
+    // The parsed row: matricNo, name, level, departmentCode, semester, and
+    // (Phase 2) att/ca/exam + the sheet's own total/grade for mismatch display.
     rawData: jsonb("raw_data").$type<Record<string, unknown>>().notNull(),
+    // Validation issues located by the parser, e.g. ["malformed matric"].
+    issues: jsonb("issues").$type<string[]>().notNull().default([]),
     matchedStudentId: uuid("matched_student_id").references(() => students.id, {
       onDelete: "set null",
     }),
     matchStatus: matchStatusEnum("match_status").notNull().default("unmatched"),
-    resolvedScoreId: uuid("resolved_score_id").references(() => scores.id, {
-      onDelete: "set null",
-    }),
+    // e.g. { from: "U/25/CS/O314", to: "U/25/CS/0314", reason: "letter O→0" }
+    suggestedCorrection: jsonb("suggested_correction").$type<{
+      from: string;
+      to: string;
+      reason: string;
+    } | null>(),
+    resolved: boolean("resolved").notNull().default(false),
   },
   (t) => {
-    const ownsParent = sql`(${t.uploadId} in (select u.id from score_uploads u where u.lecturer_id = ${currentStaffId}) or ${isAdmin})`;
+    const ownsParent = sql`(${t.uploadId} in (select u.id from workbook_uploads u where u.uploaded_by = ${authUserId}) or ${isAdmin})`;
     return [
-      selectPolicy("score_upload_rows_owner_select", ownsParent),
-      ...writePolicies("score_upload_rows_owner", ownsParent),
+      selectPolicy("upload_rows_select", ownsParent),
+      ...writePolicies("upload_rows_owner", ownsParent),
     ];
   },
 );

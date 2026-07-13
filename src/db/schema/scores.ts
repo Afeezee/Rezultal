@@ -6,6 +6,7 @@ import {
   pgTable,
   text,
   timestamp,
+  unique,
   uuid,
   varchar,
 } from "drizzle-orm/pg-core";
@@ -14,7 +15,7 @@ import { createdAt, pk } from "./_shared";
 import { scoreStatusEnum } from "./enums";
 import { enrolments } from "./enrolments";
 import { staff } from "./people";
-import { scoreUploads } from "./uploads";
+import { workbookUploads } from "./uploads";
 import {
   currentHodDeptId,
   currentStaffId,
@@ -23,12 +24,12 @@ import {
   selectPolicy,
 } from "./rls";
 
-// SQL fragment: enrolments whose course the caller teaches. Uses the SECURITY
-// DEFINER app.caller_teaches() helper (bypasses RLS → no recursion).
-const enrolmentsCallerTeaches = sql`(select e.id from enrolments e where app.caller_teaches(e.course_id))`;
+// SQL fragment: enrolments whose course the caller is assigned to teach.
+const enrolmentsCallerAssigned = sql`(select e.id from enrolments e where app.caller_assigned(e.course_id))`;
 
-// The canonical score for one enrolment. Written by both the spreadsheet
-// pipeline (source_upload_id set) and manual entry (source_upload_id null).
+// The canonical score for one enrolment. ATT/CA/EXAM come from the lecturer
+// (sheet re-upload or gradebook); TOTAL and GRADE are ALWAYS computed by the
+// app's calculation engine — never taken from the spreadsheet.
 export const scores = pgTable(
   "scores",
   {
@@ -36,52 +37,53 @@ export const scores = pgTable(
     enrolmentId: uuid("enrolment_id")
       .notNull()
       .references(() => enrolments.id, { onDelete: "cascade" }),
-    caScore: numeric("ca_score", { precision: 5, scale: 2 }),
-    examScore: numeric("exam_score", { precision: 5, scale: 2 }),
-    totalScore: numeric("total_score", { precision: 5, scale: 2 }),
-    grade: varchar("grade", { length: 2 }),
+    attScore: numeric("att_score", { precision: 5, scale: 2 }), // max 10
+    caScore: numeric("ca_score", { precision: 5, scale: 2 }), // max 20
+    examScore: numeric("exam_score", { precision: 5, scale: 2 }), // max 70
+    totalScore: numeric("total_score", { precision: 5, scale: 2 }), // computed
+    grade: varchar("grade", { length: 2 }), // computed
     enteredBy: uuid("entered_by")
       .notNull()
       .references(() => staff.id, { onDelete: "restrict" }),
     enteredAt: createdAt(),
-    // Null for manually-entered rows; set for spreadsheet-sourced rows.
-    sourceUploadId: uuid("source_upload_id").references(() => scoreUploads.id, {
-      onDelete: "set null",
-    }),
+    // Set for sheet-uploaded rows; null for gradebook-entered rows.
+    sourceUploadId: uuid("source_upload_id").references(
+      () => workbookUploads.id,
+      { onDelete: "set null" },
+    ),
     status: scoreStatusEnum("status").notNull().default("draft"),
   },
   (t) => [
+    unique("scores_enrolment_unique").on(t.enrolmentId),
+
     // ── SELECT ──────────────────────────────────────────────────────────────
-    // Student: only their own scores.
     selectPolicy(
       "scores_student_select",
       sql`${t.enrolmentId} in (select e.id from enrolments e where e.student_id = ${currentStudentId})`,
     ),
-    // Lecturer: scores for courses they teach.
     selectPolicy(
       "scores_lecturer_select",
-      sql`${t.enrolmentId} in ${enrolmentsCallerTeaches}`,
+      sql`${t.enrolmentId} in ${enrolmentsCallerAssigned}`,
     ),
-    // HOD: scores for courses in their department.
     selectPolicy(
       "scores_hod_select",
       sql`${t.enrolmentId} in (select e.id from enrolments e join courses c on c.id = e.course_id where c.department_id = ${currentHodDeptId})`,
     ),
     selectPolicy("scores_admin_select", isAdmin),
 
-    // ── INSERT / UPDATE (lecturer teaching the course, or admin) ────────────
+    // ── INSERT / UPDATE (assigned lecturer, or admin) ────────────────────────
     pgPolicy("scores_write_insert", {
       for: "insert",
       to: authenticatedRole,
-      withCheck: sql`(${t.enrolmentId} in ${enrolmentsCallerTeaches} or ${isAdmin})`,
+      withCheck: sql`(${t.enrolmentId} in ${enrolmentsCallerAssigned} or ${isAdmin})`,
     }),
     pgPolicy("scores_write_update", {
       for: "update",
       to: authenticatedRole,
-      using: sql`(${t.enrolmentId} in ${enrolmentsCallerTeaches} or ${isAdmin})`,
-      withCheck: sql`(${t.enrolmentId} in ${enrolmentsCallerTeaches} or ${isAdmin})`,
+      using: sql`(${t.enrolmentId} in ${enrolmentsCallerAssigned} or ${isAdmin})`,
+      withCheck: sql`(${t.enrolmentId} in ${enrolmentsCallerAssigned} or ${isAdmin})`,
     }),
-    // ── DELETE (admin only — lecturers may not delete) ──────────────────────
+    // ── DELETE (admin only) ──────────────────────────────────────────────────
     pgPolicy("scores_admin_delete", {
       for: "delete",
       to: authenticatedRole,
@@ -90,8 +92,7 @@ export const scores = pgTable(
   ],
 );
 
-// Append-only audit trail. Written on every edit to an ALREADY-PUBLISHED score,
-// whether the edit came from manual correction or a corrective re-upload.
+// Append-only audit trail for every edit to an ALREADY-PUBLISHED score.
 // Readable only by HOD/admin and the original editor — never by students.
 export const scoreAuditLog = pgTable(
   "score_audit_log",
@@ -111,19 +112,16 @@ export const scoreAuditLog = pgTable(
     reason: text("reason"),
   },
   (t) => [
-    // Original editor sees their own audit entries.
     selectPolicy(
       "score_audit_editor_select",
       sql`${t.editedBy} = ${currentStaffId}`,
     ),
-    // HOD sees audit entries for scores in their department.
     selectPolicy(
       "score_audit_hod_select",
       sql`${t.scoreId} in (select s.id from scores s join enrolments e on e.id = s.enrolment_id join courses c on c.id = e.course_id where c.department_id = ${currentHodDeptId})`,
     ),
     selectPolicy("score_audit_admin_select", isAdmin),
-    // Insert only as oneself (the editing staff) or admin. Append-only:
-    // no UPDATE/DELETE policies, so authenticated can never rewrite history.
+    // Insert only as oneself or admin. Append-only: no UPDATE/DELETE policies.
     pgPolicy("score_audit_insert", {
       for: "insert",
       to: authenticatedRole,

@@ -5,33 +5,20 @@ import { enrolments, gpaRecords, scores, students } from "@/db/schema";
 import { PASS_MARK } from "@/lib/grading";
 import { assessAtRisk, type AtRiskAssessment, type CgpaPoint } from "./rules";
 
-function semesterOrder(s: string): number {
-  return s === "first" ? 0 : 1;
-}
+const semOrder = (s: string) => (s === "first" ? 0 : 1);
 
 async function cgpaHistory(db: Db, studentId: string): Promise<CgpaPoint[]> {
-  const rows = await db.query.gpaRecords.findMany({
-    where: eq(gpaRecords.studentId, studentId),
-  });
+  const rows = await db.query.gpaRecords.findMany({ where: eq(gpaRecords.studentId, studentId) });
   return rows
     .map((r) => ({ session: r.session, semester: r.semester, cgpa: Number(r.cgpa) }))
     .sort((a, b) =>
-      a.session === b.session
-        ? semesterOrder(a.semester) - semesterOrder(b.semester)
-        : a.session < b.session
-          ? -1
-          : 1,
+      a.session === b.session ? semOrder(a.semester) - semOrder(b.semester) : a.session < b.session ? -1 : 1,
     );
 }
 
-async function coursesBelowPassCount(
-  db: Db,
-  studentId: string,
-  session: string,
-  semester: "first" | "second",
-): Promise<number> {
+async function coursesBelowPass(db: Db, studentId: string, session: string, semester: "first" | "second") {
   const rows = await db
-    .select({ totalScore: scores.totalScore })
+    .select({ total: scores.totalScore })
     .from(scores)
     .innerJoin(enrolments, eq(enrolments.id, scores.enrolmentId))
     .where(
@@ -42,46 +29,31 @@ async function coursesBelowPassCount(
         eq(scores.status, "published"),
       ),
     );
-  return rows.filter((r) => r.totalScore != null && Number(r.totalScore) < PASS_MARK).length;
+  return rows.filter((r) => r.total != null && Number(r.total) < PASS_MARK).length;
 }
 
-export interface AtRiskStudentEntry {
+export interface AtRiskEntry {
   studentId: string;
   matricNo: string;
+  name: string;
   assessment: AtRiskAssessment;
 }
 
-/** Assess a single student for a given session/semester. */
-export async function assessStudentAtRisk(
-  db: Db,
-  studentId: string,
-  session: string,
-  semester: "first" | "second",
-): Promise<AtRiskAssessment> {
-  const [history, fails] = await Promise.all([
-    cgpaHistory(db, studentId),
-    coursesBelowPassCount(db, studentId, session, semester),
-  ]);
-  return assessAtRisk({ cgpaHistory: history, coursesBelowPass: fails });
-}
-
-/** Assess every student in a department, returning only those flagged. */
 export async function listAtRiskInDepartment(
   db: Db,
   departmentId: string,
   session: string,
   semester: "first" | "second",
-): Promise<AtRiskStudentEntry[]> {
-  const roster = await db.query.students.findMany({
-    where: eq(students.departmentId, departmentId),
-  });
-
-  const out: AtRiskStudentEntry[] = [];
+): Promise<AtRiskEntry[]> {
+  const roster = await db.query.students.findMany({ where: eq(students.departmentId, departmentId) });
+  const out: AtRiskEntry[] = [];
   for (const s of roster) {
-    const assessment = await assessStudentAtRisk(db, s.id, session, semester);
-    if (assessment.atRisk) {
-      out.push({ studentId: s.id, matricNo: s.matricNo, assessment });
-    }
+    const [history, fails] = await Promise.all([
+      cgpaHistory(db, s.id),
+      coursesBelowPass(db, s.id, session, semester),
+    ]);
+    const assessment = assessAtRisk({ cgpaHistory: history, coursesBelowPass: fails });
+    if (assessment.atRisk) out.push({ studentId: s.id, matricNo: s.matricNo, name: s.name, assessment });
   }
   return out;
 }

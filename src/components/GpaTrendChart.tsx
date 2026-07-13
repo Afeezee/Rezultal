@@ -10,7 +10,13 @@ import {
   XAxis,
   YAxis,
 } from "recharts";
-import type { GpaHistoryPoint } from "@/lib/results/query";
+export interface GpaHistoryPoint {
+  session: string;
+  semester: "first" | "second";
+  gpa: number;
+  cgpa: number;
+  classification: string;
+}
 
 export default function GpaTrendChart({ data }: { data: GpaHistoryPoint[] }) {
   if (data.length === 0) {

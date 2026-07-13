@@ -1,11 +1,11 @@
 {
-  "id": "51a887e4-33f3-443e-a257-fdfdbe882094",
+  "id": "fc3f5c9f-dbc1-4b4c-973d-1eb14b9eff67",
   "prevId": "00000000-0000-0000-0000-000000000000",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
-    "public.classes": {
-      "name": "classes",
+    "public.cohorts": {
+      "name": "cohorts",
       "schema": "",
       "columns": {
         "id": {
@@ -27,18 +27,18 @@
           "primaryKey": false,
           "notNull": true
         },
-        "entry_year": {
-          "name": "entry_year",
-          "type": "integer",
+        "session": {
+          "name": "session",
+          "type": "varchar(9)",
           "primaryKey": false,
           "notNull": true
         }
       },
       "indexes": {},
       "foreignKeys": {
-        "classes_department_id_departments_id_fk": {
-          "name": "classes_department_id_departments_id_fk",
-          "tableFrom": "classes",
+        "cohorts_department_id_departments_id_fk": {
+          "name": "cohorts_department_id_departments_id_fk",
+          "tableFrom": "cohorts",
           "tableTo": "departments",
           "columnsFrom": [
             "department_id"
@@ -52,17 +52,237 @@
       },
       "compositePrimaryKeys": {},
       "uniqueConstraints": {
-        "classes_dept_level_entry_unique": {
-          "name": "classes_dept_level_entry_unique",
+        "cohorts_dept_level_session_unique": {
+          "name": "cohorts_dept_level_session_unique",
           "nullsNotDistinct": false,
           "columns": [
             "department_id",
             "level",
-            "entry_year"
+            "session"
           ]
         }
       },
-      "policies": {},
+      "policies": {
+        "cohorts_select": {
+          "name": "cohorts_select",
+          "as": "PERMISSIVE",
+          "for": "SELECT",
+          "to": [
+            "authenticated"
+          ],
+          "using": "true"
+        },
+        "cohorts_admin_insert": {
+          "name": "cohorts_admin_insert",
+          "as": "PERMISSIVE",
+          "for": "INSERT",
+          "to": [
+            "authenticated"
+          ],
+          "withCheck": "app.is_admin()"
+        },
+        "cohorts_admin_update": {
+          "name": "cohorts_admin_update",
+          "as": "PERMISSIVE",
+          "for": "UPDATE",
+          "to": [
+            "authenticated"
+          ],
+          "using": "app.is_admin()",
+          "withCheck": "app.is_admin()"
+        },
+        "cohorts_admin_delete": {
+          "name": "cohorts_admin_delete",
+          "as": "PERMISSIVE",
+          "for": "DELETE",
+          "to": [
+            "authenticated"
+          ],
+          "using": "app.is_admin()"
+        }
+      },
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
+    "public.college_department_config": {
+      "name": "college_department_config",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "gen_random_uuid()"
+        },
+        "department_id": {
+          "name": "department_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "sheet_prefixes": {
+          "name": "sheet_prefixes",
+          "type": "text[]",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "matric_codes": {
+          "name": "matric_codes",
+          "type": "text[]",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "dept_aliases": {
+          "name": "dept_aliases",
+          "type": "text[]",
+          "primaryKey": false,
+          "notNull": true
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {
+        "college_department_config_department_id_departments_id_fk": {
+          "name": "college_department_config_department_id_departments_id_fk",
+          "tableFrom": "college_department_config",
+          "tableTo": "departments",
+          "columnsFrom": [
+            "department_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {
+        "college_department_config_department_id_unique": {
+          "name": "college_department_config_department_id_unique",
+          "nullsNotDistinct": false,
+          "columns": [
+            "department_id"
+          ]
+        }
+      },
+      "policies": {
+        "college_department_config_select": {
+          "name": "college_department_config_select",
+          "as": "PERMISSIVE",
+          "for": "SELECT",
+          "to": [
+            "authenticated"
+          ],
+          "using": "true"
+        },
+        "college_department_config_admin_insert": {
+          "name": "college_department_config_admin_insert",
+          "as": "PERMISSIVE",
+          "for": "INSERT",
+          "to": [
+            "authenticated"
+          ],
+          "withCheck": "app.is_admin()"
+        },
+        "college_department_config_admin_update": {
+          "name": "college_department_config_admin_update",
+          "as": "PERMISSIVE",
+          "for": "UPDATE",
+          "to": [
+            "authenticated"
+          ],
+          "using": "app.is_admin()",
+          "withCheck": "app.is_admin()"
+        },
+        "college_department_config_admin_delete": {
+          "name": "college_department_config_admin_delete",
+          "as": "PERMISSIVE",
+          "for": "DELETE",
+          "to": [
+            "authenticated"
+          ],
+          "using": "app.is_admin()"
+        }
+      },
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
+    "public.colleges": {
+      "name": "colleges",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "gen_random_uuid()"
+        },
+        "code": {
+          "name": "code",
+          "type": "varchar(10)",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "name": {
+          "name": "name",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {},
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {
+        "colleges_code_unique": {
+          "name": "colleges_code_unique",
+          "nullsNotDistinct": false,
+          "columns": [
+            "code"
+          ]
+        }
+      },
+      "policies": {
+        "colleges_select": {
+          "name": "colleges_select",
+          "as": "PERMISSIVE",
+          "for": "SELECT",
+          "to": [
+            "authenticated"
+          ],
+          "using": "true"
+        },
+        "colleges_admin_insert": {
+          "name": "colleges_admin_insert",
+          "as": "PERMISSIVE",
+          "for": "INSERT",
+          "to": [
+            "authenticated"
+          ],
+          "withCheck": "app.is_admin()"
+        },
+        "colleges_admin_update": {
+          "name": "colleges_admin_update",
+          "as": "PERMISSIVE",
+          "for": "UPDATE",
+          "to": [
+            "authenticated"
+          ],
+          "using": "app.is_admin()",
+          "withCheck": "app.is_admin()"
+        },
+        "colleges_admin_delete": {
+          "name": "colleges_admin_delete",
+          "as": "PERMISSIVE",
+          "for": "DELETE",
+          "to": [
+            "authenticated"
+          ],
+          "using": "app.is_admin()"
+        }
+      },
       "checkConstraints": {},
       "isRLSEnabled": false
     },
@@ -141,7 +361,45 @@
           ]
         }
       },
-      "policies": {},
+      "policies": {
+        "courses_select": {
+          "name": "courses_select",
+          "as": "PERMISSIVE",
+          "for": "SELECT",
+          "to": [
+            "authenticated"
+          ],
+          "using": "true"
+        },
+        "courses_admin_insert": {
+          "name": "courses_admin_insert",
+          "as": "PERMISSIVE",
+          "for": "INSERT",
+          "to": [
+            "authenticated"
+          ],
+          "withCheck": "app.is_admin()"
+        },
+        "courses_admin_update": {
+          "name": "courses_admin_update",
+          "as": "PERMISSIVE",
+          "for": "UPDATE",
+          "to": [
+            "authenticated"
+          ],
+          "using": "app.is_admin()",
+          "withCheck": "app.is_admin()"
+        },
+        "courses_admin_delete": {
+          "name": "courses_admin_delete",
+          "as": "PERMISSIVE",
+          "for": "DELETE",
+          "to": [
+            "authenticated"
+          ],
+          "using": "app.is_admin()"
+        }
+      },
       "checkConstraints": {},
       "isRLSEnabled": false
     },
@@ -156,9 +414,15 @@
           "notNull": true,
           "default": "gen_random_uuid()"
         },
-        "faculty_id": {
-          "name": "faculty_id",
+        "college_id": {
+          "name": "college_id",
           "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "code": {
+          "name": "code",
+          "type": "varchar(10)",
           "primaryKey": false,
           "notNull": true
         },
@@ -171,12 +435,12 @@
       },
       "indexes": {},
       "foreignKeys": {
-        "departments_faculty_id_faculties_id_fk": {
-          "name": "departments_faculty_id_faculties_id_fk",
+        "departments_college_id_colleges_id_fk": {
+          "name": "departments_college_id_colleges_id_fk",
           "tableFrom": "departments",
-          "tableTo": "faculties",
+          "tableTo": "colleges",
           "columnsFrom": [
-            "faculty_id"
+            "college_id"
           ],
           "columnsTo": [
             "id"
@@ -186,13 +450,59 @@
         }
       },
       "compositePrimaryKeys": {},
-      "uniqueConstraints": {},
-      "policies": {},
+      "uniqueConstraints": {
+        "departments_code_unique": {
+          "name": "departments_code_unique",
+          "nullsNotDistinct": false,
+          "columns": [
+            "code"
+          ]
+        }
+      },
+      "policies": {
+        "departments_select": {
+          "name": "departments_select",
+          "as": "PERMISSIVE",
+          "for": "SELECT",
+          "to": [
+            "authenticated"
+          ],
+          "using": "true"
+        },
+        "departments_admin_insert": {
+          "name": "departments_admin_insert",
+          "as": "PERMISSIVE",
+          "for": "INSERT",
+          "to": [
+            "authenticated"
+          ],
+          "withCheck": "app.is_admin()"
+        },
+        "departments_admin_update": {
+          "name": "departments_admin_update",
+          "as": "PERMISSIVE",
+          "for": "UPDATE",
+          "to": [
+            "authenticated"
+          ],
+          "using": "app.is_admin()",
+          "withCheck": "app.is_admin()"
+        },
+        "departments_admin_delete": {
+          "name": "departments_admin_delete",
+          "as": "PERMISSIVE",
+          "for": "DELETE",
+          "to": [
+            "authenticated"
+          ],
+          "using": "app.is_admin()"
+        }
+      },
       "checkConstraints": {},
       "isRLSEnabled": false
     },
-    "public.faculties": {
-      "name": "faculties",
+    "public.college_officers": {
+      "name": "college_officers",
       "schema": "",
       "columns": {
         "id": {
@@ -202,26 +512,93 @@
           "notNull": true,
           "default": "gen_random_uuid()"
         },
-        "name": {
-          "name": "name",
+        "clerk_user_id": {
+          "name": "clerk_user_id",
           "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "college_id": {
+          "name": "college_id",
+          "type": "uuid",
           "primaryKey": false,
           "notNull": true
         }
       },
       "indexes": {},
-      "foreignKeys": {},
+      "foreignKeys": {
+        "college_officers_college_id_colleges_id_fk": {
+          "name": "college_officers_college_id_colleges_id_fk",
+          "tableFrom": "college_officers",
+          "tableTo": "colleges",
+          "columnsFrom": [
+            "college_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
       "compositePrimaryKeys": {},
       "uniqueConstraints": {
-        "faculties_name_unique": {
-          "name": "faculties_name_unique",
+        "college_officers_clerk_user_id_unique": {
+          "name": "college_officers_clerk_user_id_unique",
           "nullsNotDistinct": false,
           "columns": [
-            "name"
+            "clerk_user_id"
           ]
         }
       },
-      "policies": {},
+      "policies": {
+        "college_officers_self_select": {
+          "name": "college_officers_self_select",
+          "as": "PERMISSIVE",
+          "for": "SELECT",
+          "to": [
+            "authenticated"
+          ],
+          "using": "\"college_officers\".\"clerk_user_id\" = auth.user_id()"
+        },
+        "college_officers_admin_select": {
+          "name": "college_officers_admin_select",
+          "as": "PERMISSIVE",
+          "for": "SELECT",
+          "to": [
+            "authenticated"
+          ],
+          "using": "app.is_admin()"
+        },
+        "college_officers_admin_insert": {
+          "name": "college_officers_admin_insert",
+          "as": "PERMISSIVE",
+          "for": "INSERT",
+          "to": [
+            "authenticated"
+          ],
+          "withCheck": "app.is_admin()"
+        },
+        "college_officers_admin_update": {
+          "name": "college_officers_admin_update",
+          "as": "PERMISSIVE",
+          "for": "UPDATE",
+          "to": [
+            "authenticated"
+          ],
+          "using": "app.is_admin()",
+          "withCheck": "app.is_admin()"
+        },
+        "college_officers_admin_delete": {
+          "name": "college_officers_admin_delete",
+          "as": "PERMISSIVE",
+          "for": "DELETE",
+          "to": [
+            "authenticated"
+          ],
+          "using": "app.is_admin()"
+        }
+      },
       "checkConstraints": {},
       "isRLSEnabled": false
     },
@@ -248,9 +625,9 @@
           "primaryKey": false,
           "notNull": true
         },
-        "role": {
-          "name": "role",
-          "type": "staff_role",
+        "subrole": {
+          "name": "subrole",
+          "type": "staff_subrole",
           "typeSchema": "public",
           "primaryKey": false,
           "notNull": true,
@@ -283,7 +660,63 @@
           ]
         }
       },
-      "policies": {},
+      "policies": {
+        "staff_self_select": {
+          "name": "staff_self_select",
+          "as": "PERMISSIVE",
+          "for": "SELECT",
+          "to": [
+            "authenticated"
+          ],
+          "using": "\"staff\".\"clerk_user_id\" = auth.user_id()"
+        },
+        "staff_hod_dept_select": {
+          "name": "staff_hod_dept_select",
+          "as": "PERMISSIVE",
+          "for": "SELECT",
+          "to": [
+            "authenticated"
+          ],
+          "using": "\"staff\".\"department_id\" = app.current_hod_dept()"
+        },
+        "staff_admin_select": {
+          "name": "staff_admin_select",
+          "as": "PERMISSIVE",
+          "for": "SELECT",
+          "to": [
+            "authenticated"
+          ],
+          "using": "app.is_admin()"
+        },
+        "staff_admin_insert": {
+          "name": "staff_admin_insert",
+          "as": "PERMISSIVE",
+          "for": "INSERT",
+          "to": [
+            "authenticated"
+          ],
+          "withCheck": "app.is_admin()"
+        },
+        "staff_admin_update": {
+          "name": "staff_admin_update",
+          "as": "PERMISSIVE",
+          "for": "UPDATE",
+          "to": [
+            "authenticated"
+          ],
+          "using": "app.is_admin()",
+          "withCheck": "app.is_admin()"
+        },
+        "staff_admin_delete": {
+          "name": "staff_admin_delete",
+          "as": "PERMISSIVE",
+          "for": "DELETE",
+          "to": [
+            "authenticated"
+          ],
+          "using": "app.is_admin()"
+        }
+      },
       "checkConstraints": {},
       "isRLSEnabled": false
     },
@@ -302,7 +735,7 @@
           "name": "clerk_user_id",
           "type": "text",
           "primaryKey": false,
-          "notNull": true
+          "notNull": false
         },
         "matric_no": {
           "name": "matric_no",
@@ -310,9 +743,15 @@
           "primaryKey": false,
           "notNull": true
         },
-        "class_id": {
-          "name": "class_id",
-          "type": "uuid",
+        "name": {
+          "name": "name",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "level": {
+          "name": "level",
+          "type": "integer",
           "primaryKey": false,
           "notNull": true
         },
@@ -322,8 +761,20 @@
           "primaryKey": false,
           "notNull": true
         },
-        "parent_email": {
-          "name": "parent_email",
+        "cohort_id": {
+          "name": "cohort_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "email": {
+          "name": "email",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "guardian_email": {
+          "name": "guardian_email",
           "type": "text",
           "primaryKey": false,
           "notNull": false
@@ -331,12 +782,12 @@
       },
       "indexes": {},
       "foreignKeys": {
-        "students_class_id_classes_id_fk": {
-          "name": "students_class_id_classes_id_fk",
+        "students_department_id_departments_id_fk": {
+          "name": "students_department_id_departments_id_fk",
           "tableFrom": "students",
-          "tableTo": "classes",
+          "tableTo": "departments",
           "columnsFrom": [
-            "class_id"
+            "department_id"
           ],
           "columnsTo": [
             "id"
@@ -344,12 +795,12 @@
           "onDelete": "restrict",
           "onUpdate": "no action"
         },
-        "students_department_id_departments_id_fk": {
-          "name": "students_department_id_departments_id_fk",
+        "students_cohort_id_cohorts_id_fk": {
+          "name": "students_cohort_id_cohorts_id_fk",
           "tableFrom": "students",
-          "tableTo": "departments",
+          "tableTo": "cohorts",
           "columnsFrom": [
-            "department_id"
+            "cohort_id"
           ],
           "columnsTo": [
             "id"
@@ -373,14 +824,77 @@
           "columns": [
             "matric_no"
           ]
+        },
+        "students_email_unique": {
+          "name": "students_email_unique",
+          "nullsNotDistinct": false,
+          "columns": [
+            "email"
+          ]
         }
       },
-      "policies": {},
+      "policies": {
+        "students_self_select": {
+          "name": "students_self_select",
+          "as": "PERMISSIVE",
+          "for": "SELECT",
+          "to": [
+            "authenticated"
+          ],
+          "using": "\"students\".\"clerk_user_id\" = auth.user_id()"
+        },
+        "students_dept_staff_select": {
+          "name": "students_dept_staff_select",
+          "as": "PERMISSIVE",
+          "for": "SELECT",
+          "to": [
+            "authenticated"
+          ],
+          "using": "\"students\".\"department_id\" = app.current_staff_dept()"
+        },
+        "students_admin_select": {
+          "name": "students_admin_select",
+          "as": "PERMISSIVE",
+          "for": "SELECT",
+          "to": [
+            "authenticated"
+          ],
+          "using": "app.is_admin()"
+        },
+        "students_admin_insert": {
+          "name": "students_admin_insert",
+          "as": "PERMISSIVE",
+          "for": "INSERT",
+          "to": [
+            "authenticated"
+          ],
+          "withCheck": "app.is_admin()"
+        },
+        "students_admin_update": {
+          "name": "students_admin_update",
+          "as": "PERMISSIVE",
+          "for": "UPDATE",
+          "to": [
+            "authenticated"
+          ],
+          "using": "app.is_admin()",
+          "withCheck": "app.is_admin()"
+        },
+        "students_admin_delete": {
+          "name": "students_admin_delete",
+          "as": "PERMISSIVE",
+          "for": "DELETE",
+          "to": [
+            "authenticated"
+          ],
+          "using": "app.is_admin()"
+        }
+      },
       "checkConstraints": {},
       "isRLSEnabled": false
     },
-    "public.teaching_assignments": {
-      "name": "teaching_assignments",
+    "public.course_assignments": {
+      "name": "course_assignments",
       "schema": "",
       "columns": {
         "id": {
@@ -390,14 +904,14 @@
           "notNull": true,
           "default": "gen_random_uuid()"
         },
-        "staff_id": {
-          "name": "staff_id",
+        "course_id": {
+          "name": "course_id",
           "type": "uuid",
           "primaryKey": false,
           "notNull": true
         },
-        "course_id": {
-          "name": "course_id",
+        "staff_id": {
+          "name": "staff_id",
           "type": "uuid",
           "primaryKey": false,
           "notNull": true
@@ -418,12 +932,12 @@
       },
       "indexes": {},
       "foreignKeys": {
-        "teaching_assignments_staff_id_staff_id_fk": {
-          "name": "teaching_assignments_staff_id_staff_id_fk",
-          "tableFrom": "teaching_assignments",
-          "tableTo": "staff",
+        "course_assignments_course_id_courses_id_fk": {
+          "name": "course_assignments_course_id_courses_id_fk",
+          "tableFrom": "course_assignments",
+          "tableTo": "courses",
           "columnsFrom": [
-            "staff_id"
+            "course_id"
           ],
           "columnsTo": [
             "id"
@@ -431,12 +945,12 @@
           "onDelete": "cascade",
           "onUpdate": "no action"
         },
-        "teaching_assignments_course_id_courses_id_fk": {
-          "name": "teaching_assignments_course_id_courses_id_fk",
-          "tableFrom": "teaching_assignments",
-          "tableTo": "courses",
+        "course_assignments_staff_id_staff_id_fk": {
+          "name": "course_assignments_staff_id_staff_id_fk",
+          "tableFrom": "course_assignments",
+          "tableTo": "staff",
           "columnsFrom": [
-            "course_id"
+            "staff_id"
           ],
           "columnsTo": [
             "id"
@@ -447,18 +961,74 @@
       },
       "compositePrimaryKeys": {},
       "uniqueConstraints": {
-        "teaching_assignments_unique": {
-          "name": "teaching_assignments_unique",
+        "course_assignments_unique": {
+          "name": "course_assignments_unique",
           "nullsNotDistinct": false,
           "columns": [
-            "staff_id",
             "course_id",
+            "staff_id",
             "session",
             "semester"
           ]
         }
       },
-      "policies": {},
+      "policies": {
+        "course_assignments_self_select": {
+          "name": "course_assignments_self_select",
+          "as": "PERMISSIVE",
+          "for": "SELECT",
+          "to": [
+            "authenticated"
+          ],
+          "using": "\"course_assignments\".\"staff_id\" = app.current_staff_id()"
+        },
+        "course_assignments_hod_select": {
+          "name": "course_assignments_hod_select",
+          "as": "PERMISSIVE",
+          "for": "SELECT",
+          "to": [
+            "authenticated"
+          ],
+          "using": "\"course_assignments\".\"course_id\" in (select c.id from courses c where c.department_id = app.current_hod_dept())"
+        },
+        "course_assignments_admin_select": {
+          "name": "course_assignments_admin_select",
+          "as": "PERMISSIVE",
+          "for": "SELECT",
+          "to": [
+            "authenticated"
+          ],
+          "using": "app.is_admin()"
+        },
+        "course_assignments_hod_insert": {
+          "name": "course_assignments_hod_insert",
+          "as": "PERMISSIVE",
+          "for": "INSERT",
+          "to": [
+            "authenticated"
+          ],
+          "withCheck": "(\"course_assignments\".\"course_id\" in (select c.id from courses c where c.department_id = app.current_hod_dept()) or app.is_admin())"
+        },
+        "course_assignments_hod_update": {
+          "name": "course_assignments_hod_update",
+          "as": "PERMISSIVE",
+          "for": "UPDATE",
+          "to": [
+            "authenticated"
+          ],
+          "using": "(\"course_assignments\".\"course_id\" in (select c.id from courses c where c.department_id = app.current_hod_dept()) or app.is_admin())",
+          "withCheck": "(\"course_assignments\".\"course_id\" in (select c.id from courses c where c.department_id = app.current_hod_dept()) or app.is_admin())"
+        },
+        "course_assignments_hod_delete": {
+          "name": "course_assignments_hod_delete",
+          "as": "PERMISSIVE",
+          "for": "DELETE",
+          "to": [
+            "authenticated"
+          ],
+          "using": "(\"course_assignments\".\"course_id\" in (select c.id from courses c where c.department_id = app.current_hod_dept()) or app.is_admin())"
+        }
+      },
       "checkConstraints": {},
       "isRLSEnabled": false
     },
@@ -541,12 +1111,77 @@
           ]
         }
       },
-      "policies": {},
+      "policies": {
+        "enrolments_self_select": {
+          "name": "enrolments_self_select",
+          "as": "PERMISSIVE",
+          "for": "SELECT",
+          "to": [
+            "authenticated"
+          ],
+          "using": "\"enrolments\".\"student_id\" = app.current_student_id()"
+        },
+        "enrolments_lecturer_select": {
+          "name": "enrolments_lecturer_select",
+          "as": "PERMISSIVE",
+          "for": "SELECT",
+          "to": [
+            "authenticated"
+          ],
+          "using": "app.caller_assigned(\"enrolments\".\"course_id\")"
+        },
+        "enrolments_hod_select": {
+          "name": "enrolments_hod_select",
+          "as": "PERMISSIVE",
+          "for": "SELECT",
+          "to": [
+            "authenticated"
+          ],
+          "using": "\"enrolments\".\"course_id\" in (select c.id from courses c where c.department_id = app.current_hod_dept())"
+        },
+        "enrolments_admin_select": {
+          "name": "enrolments_admin_select",
+          "as": "PERMISSIVE",
+          "for": "SELECT",
+          "to": [
+            "authenticated"
+          ],
+          "using": "app.is_admin()"
+        },
+        "enrolments_admin_insert": {
+          "name": "enrolments_admin_insert",
+          "as": "PERMISSIVE",
+          "for": "INSERT",
+          "to": [
+            "authenticated"
+          ],
+          "withCheck": "app.is_admin()"
+        },
+        "enrolments_admin_update": {
+          "name": "enrolments_admin_update",
+          "as": "PERMISSIVE",
+          "for": "UPDATE",
+          "to": [
+            "authenticated"
+          ],
+          "using": "app.is_admin()",
+          "withCheck": "app.is_admin()"
+        },
+        "enrolments_admin_delete": {
+          "name": "enrolments_admin_delete",
+          "as": "PERMISSIVE",
+          "for": "DELETE",
+          "to": [
+            "authenticated"
+          ],
+          "using": "app.is_admin()"
+        }
+      },
       "checkConstraints": {},
       "isRLSEnabled": false
     },
-    "public.score_upload_rows": {
-      "name": "score_upload_rows",
+    "public.upload_rows": {
+      "name": "upload_rows",
       "schema": "",
       "columns": {
         "id": {
@@ -562,6 +1197,12 @@
           "primaryKey": false,
           "notNull": true
         },
+        "sheet_name": {
+          "name": "sheet_name",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
         "row_index": {
           "name": "row_index",
           "type": "integer",
@@ -573,6 +1214,13 @@
           "type": "jsonb",
           "primaryKey": false,
           "notNull": true
+        },
+        "issues": {
+          "name": "issues",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'[]'::jsonb"
         },
         "matched_student_id": {
           "name": "matched_student_id",
@@ -588,19 +1236,26 @@
           "notNull": true,
           "default": "'unmatched'"
         },
-        "resolved_score_id": {
-          "name": "resolved_score_id",
-          "type": "uuid",
+        "suggested_correction": {
+          "name": "suggested_correction",
+          "type": "jsonb",
           "primaryKey": false,
           "notNull": false
+        },
+        "resolved": {
+          "name": "resolved",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": false
         }
       },
       "indexes": {},
       "foreignKeys": {
-        "score_upload_rows_upload_id_score_uploads_id_fk": {
-          "name": "score_upload_rows_upload_id_score_uploads_id_fk",
-          "tableFrom": "score_upload_rows",
-          "tableTo": "score_uploads",
+        "upload_rows_upload_id_workbook_uploads_id_fk": {
+          "name": "upload_rows_upload_id_workbook_uploads_id_fk",
+          "tableFrom": "upload_rows",
+          "tableTo": "workbook_uploads",
           "columnsFrom": [
             "upload_id"
           ],
@@ -610,25 +1265,12 @@
           "onDelete": "cascade",
           "onUpdate": "no action"
         },
-        "score_upload_rows_matched_student_id_students_id_fk": {
-          "name": "score_upload_rows_matched_student_id_students_id_fk",
-          "tableFrom": "score_upload_rows",
+        "upload_rows_matched_student_id_students_id_fk": {
+          "name": "upload_rows_matched_student_id_students_id_fk",
+          "tableFrom": "upload_rows",
           "tableTo": "students",
           "columnsFrom": [
             "matched_student_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "set null",
-          "onUpdate": "no action"
-        },
-        "score_upload_rows_resolved_score_id_scores_id_fk": {
-          "name": "score_upload_rows_resolved_score_id_scores_id_fk",
-          "tableFrom": "score_upload_rows",
-          "tableTo": "scores",
-          "columnsFrom": [
-            "resolved_score_id"
           ],
           "columnsTo": [
             "id"
@@ -639,12 +1281,50 @@
       },
       "compositePrimaryKeys": {},
       "uniqueConstraints": {},
-      "policies": {},
+      "policies": {
+        "upload_rows_select": {
+          "name": "upload_rows_select",
+          "as": "PERMISSIVE",
+          "for": "SELECT",
+          "to": [
+            "authenticated"
+          ],
+          "using": "(\"upload_rows\".\"upload_id\" in (select u.id from workbook_uploads u where u.uploaded_by = auth.user_id()) or app.is_admin())"
+        },
+        "upload_rows_owner_insert": {
+          "name": "upload_rows_owner_insert",
+          "as": "PERMISSIVE",
+          "for": "INSERT",
+          "to": [
+            "authenticated"
+          ],
+          "withCheck": "(\"upload_rows\".\"upload_id\" in (select u.id from workbook_uploads u where u.uploaded_by = auth.user_id()) or app.is_admin())"
+        },
+        "upload_rows_owner_update": {
+          "name": "upload_rows_owner_update",
+          "as": "PERMISSIVE",
+          "for": "UPDATE",
+          "to": [
+            "authenticated"
+          ],
+          "using": "(\"upload_rows\".\"upload_id\" in (select u.id from workbook_uploads u where u.uploaded_by = auth.user_id()) or app.is_admin())",
+          "withCheck": "(\"upload_rows\".\"upload_id\" in (select u.id from workbook_uploads u where u.uploaded_by = auth.user_id()) or app.is_admin())"
+        },
+        "upload_rows_owner_delete": {
+          "name": "upload_rows_owner_delete",
+          "as": "PERMISSIVE",
+          "for": "DELETE",
+          "to": [
+            "authenticated"
+          ],
+          "using": "(\"upload_rows\".\"upload_id\" in (select u.id from workbook_uploads u where u.uploaded_by = auth.user_id()) or app.is_admin())"
+        }
+      },
       "checkConstraints": {},
       "isRLSEnabled": false
     },
-    "public.score_uploads": {
-      "name": "score_uploads",
+    "public.workbook_uploads": {
+      "name": "workbook_uploads",
       "schema": "",
       "columns": {
         "id": {
@@ -654,15 +1334,15 @@
           "notNull": true,
           "default": "gen_random_uuid()"
         },
-        "lecturer_id": {
-          "name": "lecturer_id",
+        "college_id": {
+          "name": "college_id",
           "type": "uuid",
           "primaryKey": false,
           "notNull": true
         },
-        "course_id": {
-          "name": "course_id",
-          "type": "uuid",
+        "uploaded_by": {
+          "name": "uploaded_by",
+          "type": "text",
           "primaryKey": false,
           "notNull": true
         },
@@ -679,20 +1359,27 @@
           "primaryKey": false,
           "notNull": true
         },
+        "phase": {
+          "name": "phase",
+          "type": "upload_phase",
+          "typeSchema": "public",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "course_id": {
+          "name": "course_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
         "file_name": {
           "name": "file_name",
           "type": "text",
           "primaryKey": false,
           "notNull": true
         },
-        "original_headers": {
-          "name": "original_headers",
-          "type": "jsonb",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "column_mapping": {
-          "name": "column_mapping",
+        "sheet_summary": {
+          "name": "sheet_summary",
           "type": "jsonb",
           "primaryKey": false,
           "notNull": false
@@ -705,12 +1392,6 @@
           "notNull": true,
           "default": "'parsed'"
         },
-        "error_log": {
-          "name": "error_log",
-          "type": "jsonb",
-          "primaryKey": false,
-          "notNull": false
-        },
         "created_at": {
           "name": "created_at",
           "type": "timestamp with time zone",
@@ -721,12 +1402,12 @@
       },
       "indexes": {},
       "foreignKeys": {
-        "score_uploads_lecturer_id_staff_id_fk": {
-          "name": "score_uploads_lecturer_id_staff_id_fk",
-          "tableFrom": "score_uploads",
-          "tableTo": "staff",
+        "workbook_uploads_college_id_colleges_id_fk": {
+          "name": "workbook_uploads_college_id_colleges_id_fk",
+          "tableFrom": "workbook_uploads",
+          "tableTo": "colleges",
           "columnsFrom": [
-            "lecturer_id"
+            "college_id"
           ],
           "columnsTo": [
             "id"
@@ -734,9 +1415,9 @@
           "onDelete": "restrict",
           "onUpdate": "no action"
         },
-        "score_uploads_course_id_courses_id_fk": {
-          "name": "score_uploads_course_id_courses_id_fk",
-          "tableFrom": "score_uploads",
+        "workbook_uploads_course_id_courses_id_fk": {
+          "name": "workbook_uploads_course_id_courses_id_fk",
+          "tableFrom": "workbook_uploads",
           "tableTo": "courses",
           "columnsFrom": [
             "course_id"
@@ -750,7 +1431,45 @@
       },
       "compositePrimaryKeys": {},
       "uniqueConstraints": {},
-      "policies": {},
+      "policies": {
+        "workbook_uploads_select": {
+          "name": "workbook_uploads_select",
+          "as": "PERMISSIVE",
+          "for": "SELECT",
+          "to": [
+            "authenticated"
+          ],
+          "using": "(\"workbook_uploads\".\"uploaded_by\" = auth.user_id() or (app.is_admin() and (app.officer_college() is null or app.officer_college() = \"workbook_uploads\".\"college_id\")))"
+        },
+        "workbook_uploads_owner_insert": {
+          "name": "workbook_uploads_owner_insert",
+          "as": "PERMISSIVE",
+          "for": "INSERT",
+          "to": [
+            "authenticated"
+          ],
+          "withCheck": "(\"workbook_uploads\".\"uploaded_by\" = auth.user_id() or (app.is_admin() and (app.officer_college() is null or app.officer_college() = \"workbook_uploads\".\"college_id\")))"
+        },
+        "workbook_uploads_owner_update": {
+          "name": "workbook_uploads_owner_update",
+          "as": "PERMISSIVE",
+          "for": "UPDATE",
+          "to": [
+            "authenticated"
+          ],
+          "using": "(\"workbook_uploads\".\"uploaded_by\" = auth.user_id() or (app.is_admin() and (app.officer_college() is null or app.officer_college() = \"workbook_uploads\".\"college_id\")))",
+          "withCheck": "(\"workbook_uploads\".\"uploaded_by\" = auth.user_id() or (app.is_admin() and (app.officer_college() is null or app.officer_college() = \"workbook_uploads\".\"college_id\")))"
+        },
+        "workbook_uploads_owner_delete": {
+          "name": "workbook_uploads_owner_delete",
+          "as": "PERMISSIVE",
+          "for": "DELETE",
+          "to": [
+            "authenticated"
+          ],
+          "using": "(\"workbook_uploads\".\"uploaded_by\" = auth.user_id() or (app.is_admin() and (app.officer_college() is null or app.officer_college() = \"workbook_uploads\".\"college_id\")))"
+        }
+      },
       "checkConstraints": {},
       "isRLSEnabled": false
     },
@@ -834,7 +1553,44 @@
       },
       "compositePrimaryKeys": {},
       "uniqueConstraints": {},
-      "policies": {},
+      "policies": {
+        "score_audit_editor_select": {
+          "name": "score_audit_editor_select",
+          "as": "PERMISSIVE",
+          "for": "SELECT",
+          "to": [
+            "authenticated"
+          ],
+          "using": "\"score_audit_log\".\"edited_by\" = app.current_staff_id()"
+        },
+        "score_audit_hod_select": {
+          "name": "score_audit_hod_select",
+          "as": "PERMISSIVE",
+          "for": "SELECT",
+          "to": [
+            "authenticated"
+          ],
+          "using": "\"score_audit_log\".\"score_id\" in (select s.id from scores s join enrolments e on e.id = s.enrolment_id join courses c on c.id = e.course_id where c.department_id = app.current_hod_dept())"
+        },
+        "score_audit_admin_select": {
+          "name": "score_audit_admin_select",
+          "as": "PERMISSIVE",
+          "for": "SELECT",
+          "to": [
+            "authenticated"
+          ],
+          "using": "app.is_admin()"
+        },
+        "score_audit_insert": {
+          "name": "score_audit_insert",
+          "as": "PERMISSIVE",
+          "for": "INSERT",
+          "to": [
+            "authenticated"
+          ],
+          "withCheck": "(\"score_audit_log\".\"edited_by\" = app.current_staff_id() or app.is_admin())"
+        }
+      },
       "checkConstraints": {},
       "isRLSEnabled": false
     },
@@ -854,6 +1610,12 @@
           "type": "uuid",
           "primaryKey": false,
           "notNull": true
+        },
+        "att_score": {
+          "name": "att_score",
+          "type": "numeric(5, 2)",
+          "primaryKey": false,
+          "notNull": false
         },
         "ca_score": {
           "name": "ca_score",
@@ -935,10 +1697,10 @@
           "onDelete": "restrict",
           "onUpdate": "no action"
         },
-        "scores_source_upload_id_score_uploads_id_fk": {
-          "name": "scores_source_upload_id_score_uploads_id_fk",
+        "scores_source_upload_id_workbook_uploads_id_fk": {
+          "name": "scores_source_upload_id_workbook_uploads_id_fk",
           "tableFrom": "scores",
-          "tableTo": "score_uploads",
+          "tableTo": "workbook_uploads",
           "columnsFrom": [
             "source_upload_id"
           ],
@@ -950,8 +1712,81 @@
         }
       },
       "compositePrimaryKeys": {},
-      "uniqueConstraints": {},
-      "policies": {},
+      "uniqueConstraints": {
+        "scores_enrolment_unique": {
+          "name": "scores_enrolment_unique",
+          "nullsNotDistinct": false,
+          "columns": [
+            "enrolment_id"
+          ]
+        }
+      },
+      "policies": {
+        "scores_student_select": {
+          "name": "scores_student_select",
+          "as": "PERMISSIVE",
+          "for": "SELECT",
+          "to": [
+            "authenticated"
+          ],
+          "using": "\"scores\".\"enrolment_id\" in (select e.id from enrolments e where e.student_id = app.current_student_id())"
+        },
+        "scores_lecturer_select": {
+          "name": "scores_lecturer_select",
+          "as": "PERMISSIVE",
+          "for": "SELECT",
+          "to": [
+            "authenticated"
+          ],
+          "using": "\"scores\".\"enrolment_id\" in (select e.id from enrolments e where app.caller_assigned(e.course_id))"
+        },
+        "scores_hod_select": {
+          "name": "scores_hod_select",
+          "as": "PERMISSIVE",
+          "for": "SELECT",
+          "to": [
+            "authenticated"
+          ],
+          "using": "\"scores\".\"enrolment_id\" in (select e.id from enrolments e join courses c on c.id = e.course_id where c.department_id = app.current_hod_dept())"
+        },
+        "scores_admin_select": {
+          "name": "scores_admin_select",
+          "as": "PERMISSIVE",
+          "for": "SELECT",
+          "to": [
+            "authenticated"
+          ],
+          "using": "app.is_admin()"
+        },
+        "scores_write_insert": {
+          "name": "scores_write_insert",
+          "as": "PERMISSIVE",
+          "for": "INSERT",
+          "to": [
+            "authenticated"
+          ],
+          "withCheck": "(\"scores\".\"enrolment_id\" in (select e.id from enrolments e where app.caller_assigned(e.course_id)) or app.is_admin())"
+        },
+        "scores_write_update": {
+          "name": "scores_write_update",
+          "as": "PERMISSIVE",
+          "for": "UPDATE",
+          "to": [
+            "authenticated"
+          ],
+          "using": "(\"scores\".\"enrolment_id\" in (select e.id from enrolments e where app.caller_assigned(e.course_id)) or app.is_admin())",
+          "withCheck": "(\"scores\".\"enrolment_id\" in (select e.id from enrolments e where app.caller_assigned(e.course_id)) or app.is_admin())"
+        },
+        "scores_admin_delete": {
+          "name": "scores_admin_delete",
+          "as": "PERMISSIVE",
+          "for": "DELETE",
+          "to": [
+            "authenticated"
+          ],
+          "using": "app.is_admin()"
+        }
+      },
       "checkConstraints": {},
       "isRLSEnabled": false
     },
@@ -1033,7 +1868,35 @@
           ]
         }
       },
-      "policies": {},
+      "policies": {
+        "aggregates_lecturer_select": {
+          "name": "aggregates_lecturer_select",
+          "as": "PERMISSIVE",
+          "for": "SELECT",
+          "to": [
+            "authenticated"
+          ],
+          "using": "(\"aggregates\".\"scope_type\" = 'course' and app.caller_assigned(\"aggregates\".\"scope_id\"))"
+        },
+        "aggregates_hod_select": {
+          "name": "aggregates_hod_select",
+          "as": "PERMISSIVE",
+          "for": "SELECT",
+          "to": [
+            "authenticated"
+          ],
+          "using": "(\n    (\"aggregates\".\"scope_type\" = 'department' and \"aggregates\".\"scope_id\" = app.current_hod_dept())\n    or (\"aggregates\".\"scope_type\" = 'course' and \"aggregates\".\"scope_id\" in (select c.id from courses c where c.department_id = app.current_hod_dept()))\n    or (\"aggregates\".\"scope_type\" = 'cohort' and \"aggregates\".\"scope_id\" in (select ch.id from cohorts ch where ch.department_id = app.current_hod_dept()))\n  )"
+        },
+        "aggregates_admin_select": {
+          "name": "aggregates_admin_select",
+          "as": "PERMISSIVE",
+          "for": "SELECT",
+          "to": [
+            "authenticated"
+          ],
+          "using": "app.is_admin()"
+        }
+      },
       "checkConstraints": {},
       "isRLSEnabled": false
     },
@@ -1115,7 +1978,35 @@
           ]
         }
       },
-      "policies": {},
+      "policies": {
+        "gpa_records_self_select": {
+          "name": "gpa_records_self_select",
+          "as": "PERMISSIVE",
+          "for": "SELECT",
+          "to": [
+            "authenticated"
+          ],
+          "using": "\"gpa_records\".\"student_id\" = app.current_student_id()"
+        },
+        "gpa_records_hod_select": {
+          "name": "gpa_records_hod_select",
+          "as": "PERMISSIVE",
+          "for": "SELECT",
+          "to": [
+            "authenticated"
+          ],
+          "using": "\"gpa_records\".\"student_id\" in (select s.id from students s where s.department_id = app.current_hod_dept())"
+        },
+        "gpa_records_admin_select": {
+          "name": "gpa_records_admin_select",
+          "as": "PERMISSIVE",
+          "for": "SELECT",
+          "to": [
+            "authenticated"
+          ],
+          "using": "app.is_admin()"
+        }
+      },
       "checkConstraints": {},
       "isRLSEnabled": false
     },
@@ -1198,7 +2089,44 @@
           ]
         }
       },
-      "policies": {},
+      "policies": {
+        "llm_insights_student_select": {
+          "name": "llm_insights_student_select",
+          "as": "PERMISSIVE",
+          "for": "SELECT",
+          "to": [
+            "authenticated"
+          ],
+          "using": "(\"llm_insights\".\"scope_type\" = 'student' and \"llm_insights\".\"scope_id\" = app.current_student_id())"
+        },
+        "llm_insights_lecturer_select": {
+          "name": "llm_insights_lecturer_select",
+          "as": "PERMISSIVE",
+          "for": "SELECT",
+          "to": [
+            "authenticated"
+          ],
+          "using": "(\"llm_insights\".\"scope_type\" = 'course' and app.caller_assigned(\"llm_insights\".\"scope_id\"))"
+        },
+        "llm_insights_hod_select": {
+          "name": "llm_insights_hod_select",
+          "as": "PERMISSIVE",
+          "for": "SELECT",
+          "to": [
+            "authenticated"
+          ],
+          "using": "(\n    (\"llm_insights\".\"scope_type\" = 'department' and \"llm_insights\".\"scope_id\" = app.current_hod_dept())\n    or (\"llm_insights\".\"scope_type\" = 'course' and \"llm_insights\".\"scope_id\" in (select c.id from courses c where c.department_id = app.current_hod_dept()))\n    or (\"llm_insights\".\"scope_type\" = 'cohort' and \"llm_insights\".\"scope_id\" in (select ch.id from cohorts ch where ch.department_id = app.current_hod_dept()))\n  )"
+        },
+        "llm_insights_admin_select": {
+          "name": "llm_insights_admin_select",
+          "as": "PERMISSIVE",
+          "for": "SELECT",
+          "to": [
+            "authenticated"
+          ],
+          "using": "app.is_admin()"
+        }
+      },
       "checkConstraints": {},
       "isRLSEnabled": false
     },
@@ -1254,7 +2182,140 @@
       "foreignKeys": {},
       "compositePrimaryKeys": {},
       "uniqueConstraints": {},
-      "policies": {},
+      "policies": {
+        "notifications_log_admin_select": {
+          "name": "notifications_log_admin_select",
+          "as": "PERMISSIVE",
+          "for": "SELECT",
+          "to": [
+            "authenticated"
+          ],
+          "using": "app.is_admin()"
+        },
+        "notifications_log_admin_insert": {
+          "name": "notifications_log_admin_insert",
+          "as": "PERMISSIVE",
+          "for": "INSERT",
+          "to": [
+            "authenticated"
+          ],
+          "withCheck": "app.is_admin()"
+        },
+        "notifications_log_admin_update": {
+          "name": "notifications_log_admin_update",
+          "as": "PERMISSIVE",
+          "for": "UPDATE",
+          "to": [
+            "authenticated"
+          ],
+          "using": "app.is_admin()",
+          "withCheck": "app.is_admin()"
+        },
+        "notifications_log_admin_delete": {
+          "name": "notifications_log_admin_delete",
+          "as": "PERMISSIVE",
+          "for": "DELETE",
+          "to": [
+            "authenticated"
+          ],
+          "using": "app.is_admin()"
+        }
+      },
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
+    "public.audit_log": {
+      "name": "audit_log",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "gen_random_uuid()"
+        },
+        "actor_clerk_user_id": {
+          "name": "actor_clerk_user_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "action": {
+          "name": "action",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "target_type": {
+          "name": "target_type",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "target_id": {
+          "name": "target_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "metadata": {
+          "name": "metadata",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {},
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {
+        "audit_log_admin_select": {
+          "name": "audit_log_admin_select",
+          "as": "PERMISSIVE",
+          "for": "SELECT",
+          "to": [
+            "authenticated"
+          ],
+          "using": "app.is_admin()"
+        },
+        "audit_log_admin_insert": {
+          "name": "audit_log_admin_insert",
+          "as": "PERMISSIVE",
+          "for": "INSERT",
+          "to": [
+            "authenticated"
+          ],
+          "withCheck": "app.is_admin()"
+        },
+        "audit_log_admin_update": {
+          "name": "audit_log_admin_update",
+          "as": "PERMISSIVE",
+          "for": "UPDATE",
+          "to": [
+            "authenticated"
+          ],
+          "using": "app.is_admin()",
+          "withCheck": "app.is_admin()"
+        },
+        "audit_log_admin_delete": {
+          "name": "audit_log_admin_delete",
+          "as": "PERMISSIVE",
+          "for": "DELETE",
+          "to": [
+            "authenticated"
+          ],
+          "using": "app.is_admin()"
+        }
+      },
       "checkConstraints": {},
       "isRLSEnabled": false
     }
@@ -1311,9 +2372,10 @@
       "values": [
         "student",
         "course",
-        "class",
+        "cohort",
         "department",
-        "faculty"
+        "college",
+        "university"
       ]
     },
     "public.score_status": {
@@ -1333,12 +2395,20 @@
         "second"
       ]
     },
-    "public.staff_role": {
-      "name": "staff_role",
+    "public.staff_subrole": {
+      "name": "staff_subrole",
       "schema": "public",
       "values": [
         "lecturer",
         "hod"
+      ]
+    },
+    "public.upload_phase": {
+      "name": "upload_phase",
+      "schema": "public",
+      "values": [
+        "identity",
+        "scores"
       ]
     },
     "public.upload_status": {
@@ -1346,7 +2416,6 @@
       "schema": "public",
       "values": [
         "parsed",
-        "mapped",
         "reviewed",
         "committed",
         "rejected"

@@ -5,29 +5,8 @@
     {
       "idx": 0,
       "version": "7",
-      "when": 1783716347897,
-      "tag": "0000_small_cannonball",
-      "breakpoints": true
-    },
-    {
-      "idx": 1,
-      "version": "7",
-      "when": 1783717047538,
-      "tag": "0001_material_vector",
-      "breakpoints": true
-    },
-    {
-      "idx": 2,
-      "version": "7",
-      "when": 1783736813910,
-      "tag": "0002_slippery_quasar",
-      "breakpoints": true
-    },
-    {
-      "idx": 3,
-      "version": "7",
-      "when": 1783783957653,
-      "tag": "0003_past_scorpion",
+      "when": 1783854671000,
+      "tag": "0000_lethal_edwin_jarvis",
       "breakpoints": true
     }
   ]

@@ -1,21 +1,25 @@
 import { pgEnum } from "drizzle-orm/pg-core";
 
-// Academic semester within a session (e.g. session "2023/2024").
+// Academic semester within a session (e.g. session "2024/2025").
 export const semesterEnum = pgEnum("semester", ["first", "second"]);
 
-// staff.role — the fine-grained distinction the coarse Clerk role can't carry.
-export const staffRoleEnum = pgEnum("staff_role", ["lecturer", "hod"]);
+// staff.subrole — the fine-grained distinction the coarse Clerk role can't
+// carry. An HOD is a lecturer with department-wide visibility.
+export const staffSubroleEnum = pgEnum("staff_subrole", ["lecturer", "hod"]);
 
-// score_uploads.status — lifecycle of a spreadsheet ingestion.
+// workbook_uploads.phase — Phase 1 reads identity columns only; Phase 2 reads
+// a filled copy's score columns for one course.
+export const uploadPhaseEnum = pgEnum("upload_phase", ["identity", "scores"]);
+
+// workbook_uploads.status — lifecycle of a workbook ingestion.
 export const uploadStatusEnum = pgEnum("upload_status", [
   "parsed",
-  "mapped",
   "reviewed",
   "committed",
   "rejected",
 ]);
 
-// score_upload_rows.match_status — how a row resolved to a student.
+// upload_rows.match_status — how a parsed row resolved to a student.
 export const matchStatusEnum = pgEnum("match_status", [
   "matched",
   "ambiguous",
@@ -29,14 +33,16 @@ export const scoreStatusEnum = pgEnum("score_status", [
   "published",
 ]);
 
-// The five aggregation/insight scope levels. `student` is used by
-// llm_insights (personal insight); aggregates use course|class|dept|faculty.
+// Aggregation/insight scope levels. `student` is used only by llm_insights
+// (personal insight); aggregates use the other five. `university` rows use the
+// all-zeros UUID as scope_id (there is exactly one university).
 export const scopeTypeEnum = pgEnum("scope_type", [
   "student",
   "course",
-  "class",
+  "cohort",
   "department",
-  "faculty",
+  "college",
+  "university",
 ]);
 
 // Honours classification derived from CGPA (5-point scale).

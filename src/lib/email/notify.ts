@@ -54,7 +54,7 @@ export async function notifyResultRelease(
   const clerkEmail = student.clerkUserId ? await studentEmail(student.clerkUserId) : null;
   if (clerkEmail) recipients.push(clerkEmail);
   else if (student.email) recipients.push(student.email);
-  if (student.parentEmail) recipients.push(student.parentEmail);
+  if (student.guardianEmail) recipients.push(student.guardianEmail);
 
   if (recipients.length === 0 || !isEmailConfigured()) {
     await db.insert(notificationsLog).values({

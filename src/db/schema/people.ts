@@ -1,53 +1,47 @@
 import { sql } from "drizzle-orm";
-import { pgTable, text, unique, uuid, varchar } from "drizzle-orm/pg-core";
+import { integer, pgTable, text, uuid, varchar } from "drizzle-orm/pg-core";
 import { pk } from "./_shared";
-import { semesterEnum, staffRoleEnum } from "./enums";
-import { classes, courses, departments } from "./org";
+import { staffSubroleEnum } from "./enums";
+import { cohorts, colleges, departments } from "./org";
 import {
   adminWritePolicies,
   authUserId,
   currentHodDeptId,
   currentStaffDeptId,
-  currentStaffId,
   isAdmin,
   selectPolicy,
 } from "./rls";
 
+// Students come from the Phase 1 workbook import, NOT from user-entered forms.
+// clerk_user_id is filled in later, when the student signs up and auto-links
+// (or claims their matric as a fallback).
 export const students = pgTable(
   "students",
   {
     id: pk(),
-    // Clerk user id (JWT `sub`). RLS policies match this against auth.user_id().
-    // Nullable: the registry can pre-load student records before the student
-    // has an account; linking happens at sign-up (email match or matric claim).
     clerkUserId: text("clerk_user_id").unique(),
     matricNo: varchar("matric_no", { length: 32 }).notNull().unique(),
-    // Institutional/personal email on record. If a new sign-up's email matches
-    // this, the account auto-links to the record instantly — the verified fast
-    // path for students to get their dashboard without admin involvement.
-    email: text("email").unique(),
-    classId: uuid("class_id")
-      .notNull()
-      .references(() => classes.id, { onDelete: "restrict" }),
+    name: text("name").notNull(),
+    level: integer("level").notNull(), // from the sheet name, not the matric
     departmentId: uuid("department_id")
       .notNull()
       .references(() => departments.id, { onDelete: "restrict" }),
-    // Optional guardian contact for result-release notifications.
-    parentEmail: text("parent_email"),
+    cohortId: uuid("cohort_id")
+      .notNull()
+      .references(() => cohorts.id, { onDelete: "restrict" }),
+    email: text("email").unique(),
+    guardianEmail: text("guardian_email"),
   },
   (t) => [
     // A student sees only their own record (direct match — no subquery, so no
     // RLS recursion on this table)...
-    selectPolicy(
-      "students_self_select",
-      sql`${t.clerkUserId} = ${authUserId}`,
-    ),
-    // ...staff see students in their department (course rosters)...
+    selectPolicy("students_self_select", sql`${t.clerkUserId} = ${authUserId}`),
+    // ...staff see students in their department (cohort rosters)...
     selectPolicy(
       "students_dept_staff_select",
       sql`${t.departmentId} = ${currentStaffDeptId}`,
     ),
-    // ...admins see everyone.
+    // ...admins see everyone (college officers filtered in app layer).
     selectPolicy("students_admin_select", isAdmin),
     ...adminWritePolicies("students"),
   ],
@@ -61,11 +55,11 @@ export const staff = pgTable(
     departmentId: uuid("department_id")
       .notNull()
       .references(() => departments.id, { onDelete: "restrict" }),
-    role: staffRoleEnum("role").notNull().default("lecturer"),
+    subrole: staffSubroleEnum("subrole").notNull().default("lecturer"),
   },
   (t) => [
     selectPolicy("staff_self_select", sql`${t.clerkUserId} = ${authUserId}`),
-    // An HOD sees the staff in their own department.
+    // An HOD sees the staff in their own department (to assign courses).
     selectPolicy(
       "staff_hod_dept_select",
       sql`${t.departmentId} = ${currentHodDeptId}`,
@@ -75,36 +69,23 @@ export const staff = pgTable(
   ],
 );
 
-// Which lecturer teaches which course in a given session/semester. Not in the
-// original spec, but required to enforce the RLS rule "a lecturer may access
-// scores only for courses they teach" — there was otherwise no lecturer↔course
-// link. Supports co-teaching (multiple rows per course).
-export const teachingAssignments = pgTable(
-  "teaching_assignments",
+// Admins come in two scopes: super-admin (role=admin, no row here) and
+// college officer (role=admin + a row here scoping them to one college).
+export const collegeOfficers = pgTable(
+  "college_officers",
   {
     id: pk(),
-    staffId: uuid("staff_id")
+    clerkUserId: text("clerk_user_id").notNull().unique(),
+    collegeId: uuid("college_id")
       .notNull()
-      .references(() => staff.id, { onDelete: "cascade" }),
-    courseId: uuid("course_id")
-      .notNull()
-      .references(() => courses.id, { onDelete: "cascade" }),
-    session: varchar("session", { length: 9 }).notNull(), // "2023/2024"
-    semester: semesterEnum("semester").notNull(),
+      .references(() => colleges.id, { onDelete: "cascade" }),
   },
   (t) => [
-    unique("teaching_assignments_unique").on(
-      t.staffId,
-      t.courseId,
-      t.session,
-      t.semester,
-    ),
-    // A lecturer sees their own assignments; admins see all.
     selectPolicy(
-      "teaching_assignments_self_select",
-      sql`${t.staffId} = ${currentStaffId}`,
+      "college_officers_self_select",
+      sql`${t.clerkUserId} = ${authUserId}`,
     ),
-    selectPolicy("teaching_assignments_admin_select", isAdmin),
-    ...adminWritePolicies("teaching_assignments"),
+    selectPolicy("college_officers_admin_select", isAdmin),
+    ...adminWritePolicies("college_officers"),
   ],
 );
