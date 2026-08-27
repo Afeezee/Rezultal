@@ -25,7 +25,8 @@
     "db:test-phase1": "node --conditions=react-server --import tsx scripts/phase1-test.ts",
     "db:seed-config": "node --conditions=react-server --import tsx scripts/seed-config.ts",
     "db:seed-demo": "node --conditions=react-server --import tsx scripts/seed-demo.ts",
-    "db:set-clerk-role": "tsx scripts/set-clerk-role.ts"
+    "db:set-clerk-role": "tsx scripts/set-clerk-role.ts",
+    "audit:llm": "node --conditions=react-server --import tsx scripts/audit-llm.ts"
   },
   "dependencies": {
     "@clerk/nextjs": "^7.5.16",

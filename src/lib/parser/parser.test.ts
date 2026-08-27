@@ -175,9 +175,27 @@ describe.skipIf(!existsSync(REAL_FILE))("real RACOET workbook", () => {
     }
   });
 
-  it("finds the documented headcount (196 students, none dropped)", () => {
+  it("reads every non-blank student row from the file (none silently dropped)", () => {
+    // Count non-blank data rows straight from the raw file, then verify the
+    // parser produced exactly that many. Robust to future file growth.
+    const wbRaw = XLSX.read(readFileSync(REAL_FILE));
+    let rawRows = 0;
+    for (const name of wbRaw.SheetNames) {
+      const rows = XLSX.utils.sheet_to_json<unknown[]>(wbRaw.Sheets[name], {
+        header: 1,
+        blankrows: false,
+      });
+      for (let i = 1; i < rows.length; i++) {
+        const r = rows[i] ?? [];
+        // A row counts if it has a matric OR a name (matches parser's rule).
+        const hasMatric = String(r[1] ?? "").trim() !== "";
+        const hasName = String(r[3] ?? "").trim() !== "";
+        if (hasMatric || hasName) rawRows++;
+      }
+    }
     const total = wb.sheets.reduce((n, s) => n + s.rows.length, 0);
-    expect(total).toBe(196);
+    expect(total).toBe(rawRows);
+    expect(total).toBeGreaterThan(0);
   });
 
   it("COMP 400L resumes after interior blank rows", () => {

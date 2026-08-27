@@ -13,7 +13,11 @@ export function isGroqConfigured(): boolean {
 }
 
 export function groqModel(): string {
-  return process.env.GROQ_MODEL ?? "llama-3.3-70b-versatile";
+  // Groq deprecated `llama-3.3-70b-versatile` in June 2026 (fully
+  // decommissioned Aug 2026). Groq's own migration guidance points to Qwen
+  // on the developer tier; keep the env var so this can be re-pointed
+  // without a code change.
+  return process.env.GROQ_MODEL ?? "qwen/qwen3.8-27b";
 }
 
 /**
